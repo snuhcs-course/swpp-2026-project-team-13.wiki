@@ -1,356 +1,301 @@
-# solfege - Requirements & Specifications
+# SORI - Requirements & Specifications
 
-Version 0.1 | 21 October 2026 | Product baseline draft
+Version 0.2 | 26 October 2026 | Iteration 2 update
 
-## 1. Document revision history and interpretation
+## 1. Document revision history
 
 | Version | Date | Description |
 | --- | --- | --- |
-| 0.1 | 2026-10-21 | Initial product baseline covering customers, scope, mandatory user stories, acceptance criteria, quality constraints, interface behavior, and open decisions. |
+| 0.1 | 2026-10-21 | Initial product baseline ("solfege"): Android client, Daily/Practice/Exam modes, mandatory user stories, open decisions O-01 to O-12. |
+| 0.2 | 2026-10-26 | Iteration 2 update. Product renamed to **SORI**. Platform changed from Android to **iPad (SwiftUI + Apple Pencil)**. Scope narrowed to exam-style **melodic dictation**: the learner listens to an 8-bar melody on a fixed playback schedule, writes it by hand on a staff, and receives AI evaluation and Korean feedback. User stories rewritten to match the implemented features; features not yet built are split into *Planned* (still committed) and *Deferred*. Wireframe replaced by screen captures of the working app. Includes the features merged on 2026-10-26: notation-convention feedback, the engraved correct score shown above the answer, and instrument voice selection (US-12). Non-functional requirements now carry measured values. Open decisions O-01 to O-12 updated with their resolution. |
 
-This document describes what solfege must do for learners and content reviewers. Confirmed requirements define the product baseline; **TBD** identifies a decision that remains open. Acceptance criteria describe expected behavior, not completed implementation or executed tests. The companion [Design Documentation](Design-Documentation.md) describes the system responsibilities and technical decisions.
-
-A wireframe screen is a design reference. Its sample scores, question counts, replay counts, melody lengths, and time limits are not fixed requirements. Where a wireframe conflicts with the requirements below, this baseline takes precedence.
+This document describes what SORI does for learners. The [Design Documentation](Design-Document) covers how it is built, and the [Testing Documentation](Testing-Documentation) covers how it is verified. "Implemented" means the feature exists on `main` at commit `5899806` (merge of PR #5, 2026-10-26). It does not mean the acceptance criteria have been formally tested; acceptance testing starts in Iteration 3.
 
 ## 2. Project abstract
 
-solfege is an Android ear training application for music college applicants, arts middle and high school applicants, and music teacher certification candidates. It combines Daily Training, focused Practice, tablet examination preparation, and learning history. Daily Training follows three games: finding target notes from directed intervals, remembering multiple melodies and reproducing them in order, and recognizing and notating rhythm patterns. Questions are prepared before learning sessions through AI generation, automatic checks, development team review, and registration in a question bank. Learners receive registered content rather than requesting live generation. The Android client and server exchange score files in MusicXML, while the notation input interface remains undecided. Evaluation starts with mechanical grading, followed by AI review that can adjust scores and correctness and explain nuanced musical differences. Daily presents initial correctness after each game and concise AI feedback after all three games. Exam offers mock and past questions on supported Android tablets, with deeper feedback after submission and no purchase requirement. Completed sessions can be revisited through learning history. Active sessions end on app closure or network disconnection, and subsequent attempts begin from the start. Diagnostic assessment, engagement features, aggregate statistics, general settings, and payment are deferred beyond the current product scope.
+SORI is an iPad app for melodic dictation practice. Melodic dictation means hearing a melody and writing it down in staff notation. It is a standard part of Korean music entrance and teacher-certification exams. SORI recreates the exam format. After a scale for orientation and a one-bar count-in, an 8-bar melody is played in fixed segments with timed writing pauses. The learner writes the answer freely with Apple Pencil on a blank staff, the same way they would on paper, and there is no note-picker UI. On submission, the handwritten page goes to a Django server. The server sends it to a vision-capable AI model together with the registered correct score. The model returns a score, separate pitch and rhythm estimates, measure-level error markers, notation-convention advice, and encouraging feedback in Korean. The engraved correct score then appears above the answer. Submissions are protected against network loss: the answer is frozen locally and resent with the same request keys, so it is never lost or graded twice. An offline demo mode shows the full flow without a server. Practice history is kept on the device. Accounts, a larger reviewed question bank, and cross-device history are planned for later iterations.
 
 ## 3. Customers and product scope
 
 ### 3.1 Target customers
 
-The general audience is learners preparing for music entrance examinations and music teacher certification. The current product focuses on three customer groups:
+The general audience is students preparing for Korean music entrance and certification exams that include melodic dictation. The learning-goal options in the app follow these groups.
 
 | Customer | Main use case |
 | --- | --- |
-| Music college entrance applicant | Repeated ear training and examination preparation using Daily, Practice, and Exam. |
-| Arts middle-school or high-school entrance applicant | Practice of interval relationships, auditory memory, and rhythm for entrance preparation. |
-| Music teacher certification candidate | Focused ear training and examination preparation, including available past questions. |
+| Music college entrance applicant (음대 입시) | Repeated, timed dictation practice in the exam format, with immediate feedback when no teacher is present. |
+| Arts middle/high school applicant or student (예중·예고 입시/재학생) | Building dictation skill on shorter, simpler melodies at a slower tempo. |
+| Secondary music teacher-certification candidate (중등 음악 임용) | Exam-style dictation drills alongside other preparation. |
 
-No priority ranking among these groups has been agreed. Hobby learners are a later audience. Classroom management, institutional administration, and public content creation are outside the confirmed customer scope. Development-team reviewers support content preparation; they are not a separate public authoring product.
+Hobby learners, teachers who manage classes, and content authors outside the team are not target customers in the current scope.
 
-### 3.2 Scope boundaries
+### 3.2 Scope
 
 | Status | Features |
 | --- | --- |
-| Mandatory | Email/password signup, login, and logout; Daily Training; Practice; tablet-only Exam with mock and actual past questions; learning history; AI review and feedback for all three learning modes; supporting question generation, validation, review, and bank registration. |
-| Deferred | Diagnostic assessment; quests and streaks; aggregate statistics; general settings; actual payment and paid entitlements; a hobby-focused experience. |
-| Conditional future behavior | If diagnostic assessment is introduced, it also receives AI feedback. |
-| Open | Notation input UI, grading and AI correction rules, question parameters, content sourcing, account policies, detailed technical contracts, and decisions O-01 through O-12. |
+| **Implemented (Iteration 2)** | Question list; question intro; exam-style playback schedule; Apple Pencil handwriting on a staff template; safe submission and recovery; AI evaluation with Korean feedback, measure annotations and notation-convention advice; side-by-side comparison of the engraved correct score and the submitted answer; on-device practice history; offline demo mode; server connection with a developer token; learning-goal setting; instrument voice selection. |
+| **Planned (committed, Iterations 3-5)** | Email/password account sign-up, login and logout (replaces developer tokens); more questions, prepared through a content review workflow; server-side practice history visible across devices; tempo/difficulty selection. |
+| **Deferred (not committed)** | The three Daily minigames from v0.1 (interval target finding, Melody Memory, rhythm recognition); diagnostic assessment; quests and streaks; aggregate statistics; payment; Android client; archive of actual past exam papers. |
 
-Logout remains mandatory even though general settings are deferred. Exam currently requires no purchase or paid entitlement. Practice and mock Exam use previously generated and reviewed bank content. Detailed goal onboarding and a separate AI recommendation service are not confirmed mandatory features.
+**Why the scope changed (v0.1 → v0.2).** The team decided that a single exam-relevant task that works end to end gives more learner value than three partial modes. Handwriting matches how the real exam is taken and removes the open notation-input decision (O-01). A tablet-only exam was already part of v0.1, and an iPad with Apple Pencil gives reliable stylus input.
 
 ## 4. Competitive landscape
 
-The comparison uses official product descriptions checked on 21 October 2026. Competitor capabilities are vendor descriptions; solfege capabilities are planned requirements.
+| Feature | EarMaster | Complete Ear Trainer | Paper workbook + audio | **SORI** |
+| --- | :---: | :---: | :---: | :---: |
+| Melodic dictation exercises | O | O | O | O |
+| Free handwriting answer on a staff (stylus) | X | X | O | O |
+| Korean entrance-exam playback schedule (segments + timed writing pauses) | X | X | △ (depends on the material) | O |
+| Automatic evaluation of the written answer | O (on-screen note input) | O (on-screen input) | X | O (AI, advisory) |
+| Natural-language feedback in Korean that refers to measures | X | X | X | O |
+| Works offline | O | O | O | △ (demo mode only; grading needs the server) |
+| Interval / rhythm / chord drills | O | O | △ | X (deferred) |
+| Progress statistics | O | O | X | X (on-device history only) |
 
-| Product | Relevant capabilities | solfege's planned emphasis |
-| --- | --- | --- |
-| [EarMaster](https://www.earmaster.com/) | Interval recognition, melodic and rhythmic dictation, progress tracking, and examination preparation courses. | Entrance and certification audiences, a fixed three-game Daily sequence, tablet Exam, and AI review with mode-specific depth. |
-| [Complete Ear Trainer](https://completeeartrainer.com/) | Interval exercises, melodic dictations, progressive drills, custom training, and progress statistics. | A combined Daily, Practice, and Exam workflow using reviewed bank content and AI-adjusted evaluation. |
+O = provided, X = not provided, △ = partial. Competitor capabilities come from the official product descriptions ([EarMaster](https://www.earmaster.com/), [Complete Ear Trainer](https://completeeartrainer.com/), checked for v0.1 on 2026-10-21). An X means the capability was not found in that description, not that it is proven absent. SORI's differentiators are the combination of handwritten answers, the exam-style schedule, and Korean AI feedback. SORI is weaker in drill variety and statistics.
 
-These comparisons describe the intended product positioning. An unlisted competitor capability is not evidence that the competitor lacks it. No claim of exclusive functionality or proven learning effectiveness is made.
+## 5. Functional requirements
 
-## 5. Mandatory functional requirements
+Stories with status **Implemented** describe current behavior. **Planned** stories are committed features for later iterations; their criteria may still be refined. The user stories for the user acceptance test (UAT) will be chosen and frozen in Iteration 3.
 
-Each story states the user, capability, and benefit. Each acceptance criterion uses Given-When-Then to describe a specific scenario. All stories in this section are mandatory; their open details must be resolved before the affected behavior can be fully specified.
+### US-01 - Browse practice questions (Implemented)
 
-### US-A01 - Account access
+As a learner, I want to see the available dictation questions with their key, meter, length and expected duration, so that I can choose what to practise.
 
-As a learner, I want to register and log in with an email address and password, so that I can access my learning account.
+**AC 1. Given** I am connected (demo or server), **when** I open "나의 연습실" (Home), **then** each published question is shown as a card with its title, key, meter, number of measures and recommended duration (for example "C Major · 6/8 · 8마디 · 7분 3초").
 
-**AC 1. Given** I have no account and my email address and password satisfy the agreed signup rules, **when** I submit registration, **then** a new account is created; the detailed signup rules remain TBD.
+**AC 2. Given** no question is published, **when** I open Home, **then** the empty state "아직 등록된 문제가 없어요" is shown instead of a list.
 
-**AC 2. Given** I have registered an account, **when** I submit its correct email address and password, **then** I can access the account.
+**AC 3. Given** more questions exist than fit one page (page size 20), **when** I select "문제 더 보기", **then** the next page is appended without duplicates.
 
-**AC 3. Given** I enter credentials that do not authenticate an account, **when** I submit the login form, **then** access is denied; error wording and retry policy remain TBD.
+Screens: S1.
 
-**Wireframe:** 01.
+### US-02 - Prepare a question (Implemented)
 
-**Open details:** Email validation, password rules, duplicate signup handling, recovery and verification: TBD.
+As a learner, I want the app to explain the procedure and prepare the score and piano before I start, so that playback does not fail in the middle of the exam.
 
-### US-A02 - Logout
+**AC 1. Given** I tap a question card, **when** the intro opens, **then** I see the procedure (listen → write with Pencil → submit and review), the tempo and the recommended time.
 
-As a learner, I want to log out, so that I can end access to my account on a device.
+**AC 2. Given** I select "연습 준비하기", **when** the app downloads the staff template and the score files, **then** it checks each file's size and SHA-256 hash and the supported score profile before showing "청음 시작".
 
-**AC 1. Given** I am logged in, **when** I select logout, **then** the app ends my signed-in access.
+**AC 3. Given** any check fails, **when** preparation ends, **then** "청음 시작" is not shown and "악보 준비 재시도" is offered instead.
 
-**Wireframe:** 24 (account entry).
+Screens: S2, S3.
 
-**Open details:** Post-logout navigation and token/session mechanics: TBD.
+### US-03 - Listen in the exam format (Implemented)
 
-### US-D01 - Daily routine
+As a learner, I want the melody played in the same segments and with the same writing pauses as the real exam, so that my practice matches exam conditions.
 
-As a learner, I want to complete the three Daily minigames in sequence, so that I can practice interval relationships, auditory memory and rhythm in one session.
+**AC 1. Given** I select "청음 시작", **when** playback begins, **then** the app waits 2 s, plays the C-major scale, waits 2 s, plays a one-bar count-in (accented first click) and then plays measures 1-8.
 
-**AC 1. Given** a Daily session is ready, **when** I start and complete its games, **then** the games proceed as interval target finding, Melody Memory, then rhythm training.
+**AC 2. Given** the first full playback has ended, **when** the schedule continues, **then** the segments 1-2, 1-2, 1-4, 3-4, 3-6, 5-6, 5-8, 7-8, 7-8 are played with a 20 s writing pause after each. After a count-in, a final full playback is followed by 120 s of writing time.
 
-**Wireframe:** 09, 30-34, 11-14, 17.
+**AC 3. Given** playback is running, **when** I select "일시 정지" and later "재생 계속", **then** playback restarts from the beginning of the interrupted segment (with the count-in again for a full playback). A writing pause resumes with its remaining time. Manual replay of an earlier segment is not available.
 
-**Open details:** Question counts, difficulty, replay limits and daily availability rules: TBD.
+**AC 4. Given** the recommended time has elapsed, **when** I am still writing, **then** the timer turns orange and a message asks me to submit. Writing and submission remain possible; there is no automatic submission.
 
-### US-I01 - Interval target recognition and notation
+Screens: S3, S4.
 
-As a learner, I want to answer interval tasks through note-name choices and notation answers, so that I can practice finding a target relative to a reference note.
+### US-04 - Write the answer by hand (Implemented)
 
-**AC 1. Given** an interval prompt is presented, **when** I inspect it and play its reference tone, **then** I see the reference note name, upward/downward direction and a specified major, minor, perfect, augmented or diminished interval.
+As a learner, I want to write notes freely on a staff with Apple Pencil, so that I answer the way I would on a paper exam.
 
-**AC 2. Given** I complete the interval game, **when** I review the answer methods it included, **then** both note-name multiple choice and notation-answer tasks have been presented.
+**AC 1. Given** the attempt has started, **when** I write with Apple Pencil on the staff template, **then** the strokes appear and are automatically saved on the iPad.
 
-**AC 3. Given** a notation-answer task is open, **when** I enter a target note through the eventual input interface, **then** the app represents the target note as a notation answer; the input gesture or control is TBD.
+**AC 2. Given** I am writing, **when** I use the toolbar, **then** I can switch between pen and eraser, choose one of three pen widths, undo/redo, zoom to 100/150/200 %, and turn on finger drawing.
 
-**Wireframe:** 30, 31.
+**AC 3. Given** the attempt has not started or has been submitted, **when** I try to write, **then** the canvas does not accept input.
 
-**Open details:** The input UI, clef, octave, pitch range, accidentals, detailed evaluation and ordering of the two formats are TBD. Staff touch in the wireframe is a draft interaction.
+**AC 4. Given** saving the drawing on the device fails, **when** the error occurs, **then** editing is locked, playback pauses, and "필기 저장 재시도" is offered.
 
-### US-M01 - Melody Memory
+Screens: S3, S4.
 
-As a learner, I want to hear several melodies before reproducing them in their original order, so that I can exercise auditory memory.
+### US-05 - Submit safely (Implemented)
 
-**AC 1. Given** a Melody Memory game contains multiple melodies, **when** the listening stage runs, **then** all melodies are presented before answer entry becomes available.
+As a learner, I want my submission to survive network problems without being lost or graded twice, so that I can trust the result.
 
-**AC 2. Given** the listening stage has ended, **when** I enter the remembered melodies, **then** I reproduce them in their original presentation order as notation answers.
+**AC 1. Given** I select "답안 제출", **when** the confirmation "이 답안으로 제출할까요?" appears and I confirm, **then** the current drawing is frozen and exported as a 2660 × 1692 PNG, uploaded and submitted.
 
-**Wireframe:** 11, 12, 15, 25.
+**AC 2. Given** the connection fails after the answer was frozen, **when** I return to the attempt, **then** the button reads "제출 복구" and resends exactly the same image with the same request keys. The server returns the original receipt instead of creating a second answer or grading job.
 
-**Open details:** Input UI, melody count, length, duration entry, replay behavior and completion conditions: TBD.
+**AC 3. Given** the server already recorded the submission, **when** the app reconciles before resending, **then** it opens the result instead of submitting again.
 
-### US-R01 - Rhythm recognition and notation
+Screens: S4, S5, S6.
 
-As a learner, I want to choose a heard rhythm pattern and write a rhythm pattern on a single-line staff, so that I can practice recognition and notation.
+### US-06 - Receive AI evaluation and feedback (Implemented)
 
-**AC 1. Given** I complete the Daily rhythm game, **when** the game presents its answer tasks, **then** both pattern multiple choice and single-line notation are included.
+As a learner, I want a score, pitch and rhythm estimates and specific feedback in Korean, so that I know what to practise next.
 
-**Wireframe:** 13, 14.
+**AC 1. Given** I submitted an answer, **when** grading is in progress, **then** the result screen shows "필기를 읽는 중" and checks for a result every 2 s. After 60 s it tells me I can leave and come back later.
 
-**Open details:** Duration entry, rests, meters, length, replay limits, scoring and format order: TBD.
+**AC 2. Given** grading completed, **when** the result opens, **then** I see a 0-100 score, pitch and rhythm percentages, a feedback summary with recommendations, and a list of feedback items. Each item shows its category (pitch, rhythm, missing note, extra note, recognition check, notation convention, recommended notation), its measure and, where known, the position of the note or rest within the measure (e.g. "3마디 · 2–4번째 음표·쉼표").
 
-### US-E01 - Notation correction
+**AC 3. Given** a feedback item has a measure, **when** I tap it, **then** that measure is highlighted on my answer (red for pitch/rhythm errors, orange for notation errors and uncertain reading, teal for recommendations).
 
-As a learner, I want to delete the last entered note or clear my answer, so that I can correct entry mistakes.
+**AC 4. Given** my answer has correct pitches and rhythms but a notation-convention problem (for example 6/8 eighth notes beamed 2+2+2 instead of 3+3, or a missing courtesy natural), **when** it is graded, **then** the problem is reported as a notation item and does not lower the score.
 
-**AC 1. Given** my notation answer contains notes, **when** I select delete last note, **then** the most recently entered note is removed.
+**AC 5. Given** the AI could not read the handwriting with confidence, **when** the result opens, **then** the status is "필기를 한 번 더 확인해 주세요" and no score is shown.
 
-**AC 2. Given** my notation answer contains notes, **when** I select clear all, **then** the notes within the clear-all scope are removed; the scope is an explicit open decision.
+**AC 6. Given** grading failed with a retryable error, **when** I select "같은 답안으로 채점 재시도", **then** the same answer is graded again (at most 3 grading jobs per attempt by default; server setting `AI_MAX_JOBS_PER_ATTEMPT`). A failure never triggers an automatic paid retry.
 
-**Wireframe:** 12, 14-16, 25, 31.
+**AC 7. Given** any AI result, **when** it is displayed, **then** it is labelled as an AI estimate for learning reference, not an official score.
 
-**Open details:** Clear-all scope and confirmation behavior: TBD. Arbitrary note editing is outside the agreed correction controls.
+Screens: S6, S7.
 
-### US-F01 - Game-end correctness
+### US-07 - Compare with the correct score (Implemented)
 
-As a learner, I want correctness results at the end of each Daily minigame, so that I can check my answers before continuing.
+As a learner, I want to see the correct score right above my own answer after submitting, so that I can compare them measure by measure.
 
-**AC 1. Given** a Daily minigame is still in progress, **when** I submit an individual answer, **then** the app does not reveal correctness yet.
+**AC 1. Given** my attempt is submitted, **when** the result opens, **then** the correct melody is shown as an engraved score (two lines of four measures) directly above my answer, which is shown as its two staff lines without the empty margins.
 
-**AC 2. Given** I finish a Daily minigame, **when** its result screen opens, **then** it shows the initial mechanical correctness result; AI correction and consolidated feedback follow after the entire Daily session.
+**AC 2. Given** I want to see exactly what I submitted, **when** I select "제출 원본 전체 보기", **then** the unmodified full-page PNG is shown.
 
-**Wireframe:** 32-34.
+**AC 3. Given** the engraved image cannot be loaded or fails its hash/size check, **when** the result opens, **then** a message is shown instead of the image (and for questions without a pre-rendered image, the app draws the score itself).
 
-**Open details:** Correctness granularity, detailed mechanical rules and wording that distinguishes initial/adjusted results: TBD.
+**AC 4. Given** my attempt is not submitted, **when** I am on the exam screen, **then** the correct score is never displayed.
 
-### US-F02 - AI feedback
+**AC 5. Given** I am on a result, **when** I select "새 응시로 다시 연습하기", **then** a new attempt for the same question is prepared; the previous attempt stays unchanged.
 
-As a learner, I want feedback suited to the learning mode, so that I can understand my performance after completing a session or examination.
+Screens: S7, S8.
 
-**AC 1. Given** all three Daily minigames are complete and mechanical grading results exist, **when** AI reviews the session, **then** AI may adjust scores and correctness for nuanced musical differences and provides concise Daily feedback.
+### US-08 - Review practice history on this iPad (Implemented)
 
-**AC 2. Given** an Exam has been submitted, **when** I open its review, **then** I receive deeper AI feedback than the Daily summary.
+As a learner, I want to see my past attempts, so that I can reopen results or continue an unfinished attempt.
 
-**AC 3. Given** a Practice or Exam has been mechanically graded, **when** AI reviews nuanced musical differences such as enharmonic spellings, **then** AI can adjust scores and correctness; meaningful AI feedback is provided.
+**AC 1. Given** I have attempts on this iPad, **when** I open "연습 기록", **then** each attempt is listed with its title and time, its score if completed, a "데모 연습" label for demo attempts, and otherwise "결과 확인" or "이어서 연습".
 
-**Wireframe:** 17, 20, 29.
+**AC 2. Given** an attempt is not submitted, **when** I open it, **then** the exam screen reopens with my saved drawing.
 
-**Open details:** Mechanical comparison rules, AI correction criteria and limits, exact feedback structure, history use, availability timing and AI failure behavior: TBD. Diagnostic feedback is planned with the deferred feature.
+Screens: S9.
 
-### US-P01 - Focused Practice
+### US-09 - Try the app offline (Implemented)
 
-As a learner, I want to select a Practice task and answer available bank questions, so that I can focus my ear training.
+As a prospective learner, I want to try the whole flow without a server, so that I can see how SORI works before connecting.
 
-**AC 1. Given** validated questions matching an available Practice configuration exist, **when** I start Practice, **then** the session provides questions already stored in the question bank rather than generating them live.
+**AC 1. Given** "로컬 데모 사용" is on, **when** I select "데모 시작", **then** the three bundled questions, playback, handwriting and submission work without a network.
 
-**Wireframe:** 18-20.
+**AC 2. Given** a demo attempt is submitted, **when** the result opens, **then** a fixed example result (completed 81 points, needs review, or failed, chosen in settings) is shown with the label "예시 결과 · 실제 필기 채점 아님". The handwriting is not recognized.
 
-**Open details:** Final filters, selection policy, no-match handling and Practice feedback timing details: TBD.
+Screens: S10, S1-S8.
 
-### US-X01 - Exam content
+### US-10 - Connect to the SORI server (Implemented, temporary)
 
-As an examination candidate, I want to take mock examinations and past examination questions, so that I can prepare in an examination environment.
+As a learner in the pilot, I want to connect the app to the team's server with an issued token, so that my answers are actually graded.
 
-**AC 1. Given** I am using a supported Android tablet and suitable content is available, **when** I choose mock or past-examination content and start, **then** the app opens an Exam using that content without requiring a paid entitlement.
+**AC 1. Given** demo mode is off, **when** I enter the API base URL and a developer token and select "서버 연결", **then** the app loads my profile and the question list. The token is stored in the iOS Keychain.
 
-**AC 2. Given** an Exam is in progress, **when** I answer questions before submission, **then** correctness and AI feedback are withheld until submission.
+**AC 2. Given** the URL or token is wrong, **when** I connect, **then** the alert "확인이 필요해요" explains the problem and no data is shown.
 
-**Wireframe:** 26, 28, 29.
+This story will be replaced by US-P1 (accounts).
 
-**Open details:** Past-exam source, selection filters, timing, replay limits, grading and expiry behavior: TBD. Source availability is a delivery dependency.
+Screens: S10.
 
-### US-X02 - Exam device access
+### US-11 - Set a learning goal (Implemented)
 
-As a learner, I want the app to explain the Exam device restriction, so that I understand where I can take an examination.
+As a learner, I want to choose my learning goal, so that the app knows which exam I am preparing for.
 
-**AC 1. Given** I open Exam on an Android phone, **when** the app checks Exam access, **then** it presents the tablet-only guidance rather than starting an Exam.
+**AC 1. Given** I am connected, **when** I pick a goal (예중·예고 입시, 예중·예고 재학생, 음대 입시, 중등 음악 임용, 기타) on Home or in settings, **then** it is saved to my profile.
 
-**AC 2. Given** I open Exam on a supported Android tablet, **when** I enter the Exam flow, **then** a purchase or entitlement is not required in the current scope.
+Screens: S1, S10.
 
-**Wireframe:** 21, 26.
+### US-12 - Choose the instrument sound (Implemented)
 
-**Open details:** Tablet classification and minimum supported configurations: TBD. Screen 27 is deferred.
+As a learner, I want to choose the instrument that plays the melody, so that I can practise with the timbre I am used to or train with a less familiar one.
 
-### US-H01 - Learning history
+**AC 1. Given** I open settings, **when** I pick one of the voices (그랜드 피아노, 전기 피아노, 하프시코드, 비브라폰), **then** the choice is saved on this iPad and used for the scale and the melody from the next prepared playback. Tempo, count-in sound and the schedule do not change.
 
-As a learner, I want to browse completed learning sessions and open their reviews, so that I can revisit my work.
+**AC 2. Given** I want to know where the sounds come from, **when** I select "음원 출처와 이용 조건", **then** the original licence text of the sound bank (GeneralUser GS) is shown.
 
-**AC 1. Given** I have completed a recorded Daily, Practice or Exam session, **when** I open learning history and select its entry, **then** I can open that session review with its recorded answer and feedback.
+Screens: S10.
 
-**Wireframe:** 23, 17, 20, 29.
+### US-P1 - Account access (Planned)
 
-**Open details:** Retention, pagination, incomplete-session records, unavailable feedback and cross-device behavior: TBD. Aggregate statistics are deferred.
+As a learner, I want to sign up, log in and log out with my email and password, so that I do not need a developer token and my data belongs to my account.
 
-### US-C01 - Reviewed question bank
+**AC 1. Given** I have no account, **when** I submit a valid email and a password that satisfies the password rules, **then** an account is created and I am logged in.
 
-As a development-team content reviewer, I want generated questions checked and reviewed before registration, so that learners receive vetted content.
+**AC 2. Given** I enter wrong credentials, **when** I submit the login form, **then** access is denied with an error message.
 
-**AC 1. Given** AI has produced a draft question in advance, **when** the question is considered for registration, **then** it passes automatic rule checks and development-team review before registration for learner delivery.
+**AC 3. Given** I am logged in, **when** I select logout, **then** the token is removed from the device and the connection screen is shown.
 
-**Wireframe:** Supporting content workflow.
+### US-P2 - More reviewed questions (Planned)
 
-**Open details:** Validation rules, reviewer interface, rejection/revision workflow, and versioning: TBD. Live generation during learning is excluded.
+As a learner, I want a larger set of questions in different meters and difficulties, so that I do not memorize the three current melodies.
 
-### US-S01 - Interrupted sessions
+**AC 1. Given** a new question is prepared by the team, **when** it is registered, **then** it has passed the automatic checks (`scripts/test_content.py`) and a review by a team member before learners can see it.
 
-As a learner, I want a consistent restart rule after interruption, so that I know how to begin again.
+### US-P3 - History across devices (Planned)
 
-**AC 1. Given** a Daily, Practice or Exam session is in progress, **when** the app is closed or the network disconnects, **then** the active session ends and the next attempt begins from the start rather than resuming it.
+As a learner, I want my completed results stored on the server, so that I can see them after reinstalling the app or on another iPad.
 
-**Wireframe:** All session screens.
+**AC 1. Given** I log in on a new device, **when** I open "연습 기록", **then** my submitted attempts and their results are listed. Editable drawings stay device-only.
 
-**Open details:** Backgrounding, disconnection detection, termination message, quotas and abandoned-record storage: TBD.
+### US-P4 - Tempo selection (Planned)
 
-### US-MX01 - MusicXML score exchange
+As a learner, I want to choose a slower or faster tempo within the allowed range, so that difficulty matches my level.
 
-As a learner, I want the app and server to exchange score files in MusicXML format, so that score content and notation answers share an agreed interchange format.
+**AC 1. Given** a question in 4/4 or 3/4 (range 72-96 quarter-note BPM) or in 6/8 (range 48-66 dotted-quarter BPM), **when** I choose a tempo before starting, **then** the attempt uses and records that tempo.
 
-**AC 1. Given** the server sends a score file to the Android client, **when** the client receives that file, **then** the score file is in MusicXML format.
+## 6. Non-functional requirements
 
-**AC 2. Given** I submit a notation answer as a score file, **when** the Android client sends it to the server, **then** the score file is in MusicXML format.
-
-**Wireframe:** Cross-cutting score exchange.
-
-**Open details:** The input UI is a separate decision and remains TBD. MusicXML version/profile, compression, validation, file transport and metadata are TBD. This requirement applies to score files, not automatically to audio or option-selection messages.
-
-## 6. Non-functional requirements and constraints
-
-The following constraints and quality areas define the present baseline. Unspecified thresholds remain open; no performance, security, or availability metric is implied.
-
-| ID | Area | Confirmed constraint | Details still needed |
+| ID | Area | Requirement | Current evidence |
 | --- | --- | --- | --- |
-| NFR-01 | Platform compatibility | Android client; Exam is restricted to supported Android tablets. | Android versions, screen sizes, orientation, accessibility targets, and tablet classification. |
-| NFR-02 | Technology and interchange | Kotlin frontend, Django backend, and MusicXML score-file exchange in both directions. | UI toolkit, API framework, database, hosting, and MusicXML support profile. |
-| NFR-03 | Content quality | AI-generated questions pass automatic checks and development-team review before bank registration. | Validation rules, acceptance thresholds, review tooling, and version policy. |
-| NFR-04 | Session continuity | App closure or network disconnection ends an active session; the next attempt starts from the beginning. | Backgrounding distinction, disconnection detection, messaging, and abandoned-attempt handling. |
-| NFR-05 | Usability and audio | Learners can hear the required material, enter the agreed answer formats, delete the last note, and clear an answer within the eventual scope. | Notation interactions, accessibility, playback quality, audio latency, and device-specific behavior. |
-| NFR-06 | Security and privacy | Account authentication is mandatory. | Password policy, authorization rules, retention, deletion, and the information allowed to be sent to an AI service. |
-| NFR-07 | Performance and capacity | No numerical target is approved. | Response latency, concurrent users, audio delivery capacity, AI turnaround, and uptime targets. |
+| NFR-01 | Platform | iPad with iPadOS 17.0 or later, Apple Pencil recommended (finger drawing optional). Portrait and landscape. | Deployment target 17.0, device family iPad only. |
+| NFR-02 | Exam fidelity | Playback follows the schedule in US-03 to the millisecond plan sent by the server. Total duration at default tempo: 4/4 456 s, 3/4 426 s, 6/8 423 s. Count-in and melody share one MIDI timeline (no gap). | Playback plan v4; Swift timing tests. |
+| NFR-03 | AI turnaround | A grading job either finishes or fails within 240 s (server timeout; a stuck job is marked failed after the lease expires). Target: typical result within 120 s. | 3 live runs on 2026-10-25: 47 s, 60 s, 115 s. |
+| NFR-04 | AI cost control | No automatic paid retries; at most 3 grading jobs per attempt; identical resubmissions do not create new jobs. | Observed cost USD 0.057-0.095 per grading. |
+| NFR-05 | Reliability of submission | Every create/upload/submit/retry request is idempotent (Idempotency-Key). The submitted answer is stored before success is returned, and grading survives app closure or server restart. | Backend idempotency and worker lease design. |
+| NFR-06 | Data integrity | Score and template files are verified by size and SHA-256 hash before use. Question versions are immutable once published. | `seed_questions`, client hash checks. |
+| NFR-07 | Security and privacy | The AI provider key exists only on the server. Tokens are stored in the Keychain. Private resources return `Cache-Control: private, no-store`, and another user's attempts return 404. Release builds require HTTPS; Debug allows LAN HTTP. Learner drawings are not stored in Git or in hand-off packages. | Settings and API contract v0.6.0. |
+| NFR-08 | Size limits | Answer PNG 2660 × 1692 px, at most 10 MiB. Score file (MXL) at most 1 MiB compressed / 4 MiB uncompressed. | Server and client validation. |
+| NFR-09 | Honesty of results | AI scores are labelled as advisory. Demo results are always labelled as examples. A failed live grading is never replaced by a demo result. | UI labels on S6-S8. |
+| NFR-10 | AI accuracy | A measurable accuracy threshold will be declared before the Iteration 3 evaluation (frozen set of at least 30 cases). Until then, accuracy is **not** claimed, including for the new notation-convention rules. | Early runs (prompt v1): 1 of 3 exact, 1 needs_review, 1 with a misread beam. Prompt v2 not yet measured; test cases listed in `docs/NOTATION-REVIEW.md`. |
+| NFR-11 | Licensing | Every bundled third-party asset ships with its original licence, viewable in the app. The app runs offline after installation (sound bank and reference images are bundled or cached). | GeneralUser GS 2.0.3 at a pinned commit, SHA-256 checked at build and at load. |
 
-## 7. User interface and interaction requirements
+## 7. User interface requirements
 
-### 7.1 Wireframe reference
+### 7.1 Screen flow and failure handling
 
-The design reference is the [solfege Figma wireframe](https://www.figma.com/design/6gHXiynAfsGJqwGIGrGjjZ), page “Solfège · Ear Training v3”. Screen identifiers below refer to that design. The local overview is included for navigation; the behavior tables clarify what each screen accepts and what follows an action.
+The wireframe below uses captures of the current iPad build in local demo mode. Purple arrows show the user input or system event that moves to the next screen. Red boxes show failure cases and disallowed input.
 
-![Wireframe overview grouped by application area](assets/wireframe-overview.png)
+![SORI UI flow with inputs and failure handling]
+<img width="2400" height="1620" alt="ui-flow" src="https://github.com/user-attachments/assets/ae5fc68a-f2a4-4b5d-8aa6-ba175dbb5bb4" />
 
-The notation input UI remains undecided. Staff-touch gestures in the reference are proposals. MusicXML exchange does not require a learner-facing file upload control. This document does not claim that the referenced Figma file has been updated to match every requirement.
+### 7.2 Screen behavior
 
-### 7.2 Daily transitions and input boundaries
+| Screen | Allowed input | Result | Not allowed / failure |
+| --- | --- | --- | --- |
+| S1 Home | Tap a question card; change goal; "이어서 연습하기"; "문제 더 보기"; pull to refresh. | Opens S2; or reopens the unfinished attempt. | Not connected → card that opens S10. No questions → empty state. |
+| S2 Question intro | "연습 준비하기"; back. | Creates an attempt, downloads and verifies assets, opens S3. | Version changed on the server (409) → reloads the question and retries once. |
+| S3 Exam (ready) | "청음 시작". | Starts the timer and playback, opens S4. | Toolbar and canvas disabled. Asset check failed → "악보 준비 재시도"; start hidden. |
+| S4 Exam (writing) | Pencil/finger strokes; pen, eraser, width, undo, redo, zoom; pause/resume; "답안 제출". | Strokes saved automatically; submit opens S5. | Sidebar hidden. Save failure → locked + "필기 저장 재시도". No manual replay. Timer 0 → warning only. |
+| S5 Submit confirmation | "답안 제출" or "계속 작성하기". | Freezes and sends the answer, opens S6. | After confirmation the answer cannot be edited. Network loss → "제출 복구". |
+| S6 Result (grading) | "결과 새로고침"; leave the screen. | Polls every 2 s; opens S7 when finished. | needs_review → message, no score. failed → message + retry if retryable. |
+| S7 Result (completed) | Scroll; "새 응시로 다시 연습하기"; back to Home. | Shows score, pitch/rhythm, correct score above the compact answer, and the feedback summary. | Correct-score image fails its check → message instead of image. Submitted image unavailable → "결과 새로고침". |
+| S8 Feedback items | Tap a feedback item; "제출 원본 전체 보기". | Scrolls up and highlights that measure on the answer; or opens the full original PNG. | Items without a measure ("위치 확인 필요") highlight nothing. Only reachable after submission. |
+| S9 History | Tap a record. | Submitted → S6/S7; unfinished → S3/S4. | Records are local to this iPad (cross-device history is US-P3). |
+| S10 Settings | Demo toggle; demo outcome; API URL; token; connect; instrument voice; sound licence; goal. | Reloads Home in the chosen mode. | Wrong URL/token, 401, unreachable → alert "확인이 필요해요". |
 
-![Daily Training transitions: interval, Melody Memory, rhythm, and consolidated review](assets/daily-flow.png)
+## 8. Status of v0.1 open decisions
 
-Arrows describe start, completion, continue, and review actions. Both interval formats occur within the interval game, and both rhythm formats occur within the rhythm game; their internal order is TBD. The diagram describes logical progression rather than a complete interactive prototype.
-
-| Screen | User input or event | Required outcome and boundary |
+| ID | v0.1 open decision | Status in v0.2 |
 | --- | --- | --- |
-| 09 - Daily overview | Start routine. | Enter the interval game. Question counts and daily availability are TBD. |
-| 30 - Interval choice | Play reference; choose a note name; submit. | Show the reference note name, direction, and specified interval. Keep correctness hidden until the game ends. Empty-answer handling is TBD. |
-| 31 - Interval notation | Play reference; enter and correct the target notation; submit. | Represent the target note. Input controls, clef, pitch range, accidentals, duration, and invalid-input handling are TBD. |
-| 32 - Interval result | Continue. | Show initial mechanical correctness, then enter Melody Memory listening. AI may adjust the result after all three games. |
-| 11 - Melody listening | Listen to all melodies. | Keep answer entry locked until every melody has been presented. Replay policy is TBD. |
-| 12, 15, 25 - Melody entry | Enter notation; delete last note; clear all; submit. | Reproduce melodies in their original order. Screen 25 is the tablet presentation. Input UI, duration entry, bar completion, and advancement rules are TBD. |
-| 16 - Input help | Read guidance; return. | Guidance must match the selected input UI. Return-navigation state is TBD. |
-| 33 - Melody result | Continue. | Show initial mechanical correctness, then enter rhythm training. |
-| 13, 14 - Rhythm answers | Listen; choose a pattern; enter single-line notation; submit. | Include both answer formats. Duration controls and incomplete or invalid pattern handling are TBD. |
-| 34 - Rhythm result | Open session review. | Show initial mechanical correctness and allow consolidated review. |
-| 17 - Daily review | View evaluation and feedback. | Show AI-adjusted evaluation and concise feedback after all games. Correction wording, overlays, error markers, and playback controls are TBD. |
-
-### 7.3 Other screens and scope
-
-| Screen | User action and expected behavior | Scope or open detail |
-| --- | --- | --- |
-| 01 | Register or log in with email/password. | Mandatory. Validation, duplicate registration, and error messages are TBD. |
-| 02-04 | Enter purpose, school/major, or certification region. | Detailed goal onboarding and its role as a prerequisite are unconfirmed. |
-| 05-07 | Start a diagnostic assessment, answer, and view results. | Deferred. Sample limits and scores are illustrative. |
-| 08 | Navigate to Daily, Practice, Exam, or history. | Core navigation is required. Exact home content is TBD; streak and quest cards are deferred. |
-| 10 | View daily or weekly quests. | Deferred. |
-| 18-20 | Configure Practice, answer bank questions, and open review. | Mandatory mode. Filters, progression, completion conditions, and review controls are TBD. |
-| 21 | Open Exam on a phone. | Explain the tablet restriction rather than starting Exam. Cross-device navigation is TBD. |
-| 22 | View aggregate skill statistics. | Deferred. |
-| 23 | Browse completed sessions and select a review. | Mandatory. Filters, ordering, and pagination are TBD. |
-| 24 | Access account and general settings. | Logout is mandatory; its final location is TBD. General settings are deferred. |
-| 26 | Choose mock or actual past-exam content and start Exam. | Mandatory on supported tablets. Available selections depend on reviewed content. Timing and replay rules are TBD. |
-| 27 | Purchase or restore paid access. | Deferred. This screen must not gate Exam in the current scope. |
-| 28 | Listen, enter answers, and submit Exam. | Mandatory. Correctness and AI feedback stay hidden until submission. Input controls and timer behavior are TBD. |
-| 29 | Open a submitted Exam review. | Mandatory deeper AI feedback. Score presentation, overlays, history comparisons, and Practice shortcuts are TBD. |
-
-### 7.4 Failure cases and disallowed actions
-
-| Situation | Required behavior | Decision still needed |
-| --- | --- | --- |
-| App closes or network disconnects during Daily, Practice, or Exam. | End the active session; start the next attempt from the beginning. | Detection threshold, backgrounding distinction, message, and record retention. |
-| Login credentials do not authenticate an account. | Deny account access. | Recovery, retry limits, and error presentation. |
-| Learner tries to enter a melody before all listening is complete. | Keep answer entry unavailable. | Presentation of the locked state and replay behavior. |
-| Learner answers an individual Daily question. | Do not reveal correctness until that game ends. | Submission and empty-answer behavior. |
-| Learner opens Exam on a phone. | Display tablet-only guidance; do not start Exam. | Tablet classification and navigation. |
-| Learner is answering an Exam before submission. | Withhold correctness and AI feedback. | Submission confirmation, expiry, and incomplete-answer rules. |
-| Answer is blank, invalid, or has an invalid bar duration. | Accepted/disallowed input and submission behavior are TBD. | Input design and validation rules. |
-| MusicXML is malformed or unsupported. | Validation, rejection response, and retry behavior are TBD. | Supported profile, file limits, and error contract. |
-| No bank content matches the selection. | No-content or fallback behavior is TBD; the request does not trigger live generation. | Selection fallback and learner guidance. |
-| AI review is delayed, fails, or contradicts the mechanical result. | Waiting, retry, fallback, and adjusted-result availability are TBD. | AI failure and correction policy. |
-| Actual past-exam material is unavailable. | Availability handling is TBD. Generated examples must remain identified as mock content. | Acquisition and no-content behavior. |
-
-### 7.5 Wireframe alignment work
-
-The wireframe needs alignment with the confirmed baseline in these areas:
-
-- Replace wording that implies learner-triggered live generation with bank-based selection.
-- Remove paid access as an Exam prerequisite.
-- Treat staff-touch input, general undo, and automatic bar advancement as unconfirmed interactions.
-- Distinguish game-end mechanical correctness from session-end AI-adjusted evaluation.
-- Align any auto-save wording with the rule that interrupted sessions cannot resume.
-- Treat displayed counts, lengths, scores, and time limits as examples until agreed.
-
-## 8. Open product and technical decisions
-
-| ID | Decision needed | Affected behavior |
-| --- | --- | --- |
-| O-01 | Pitch/duration input UI; correction controls; rests, ties, accidentals, staff, clef, and pitch range. | Notation entry and answer creation. MusicXML exchange is already confirmed. |
-| O-02 | Mechanical comparison, alignment, partial credit, octaves, enharmonic treatment, rhythmic tolerance, score formula, and AI correction criteria/limits. | Initial results, AI-adjusted evaluation, explanations, and result presentation. |
-| O-03 | Question counts, lengths, meters, difficulties, replay limits, daily availability, and the order of answer formats. | Bank content and session configuration. |
-| O-04 | Past-exam acquisition, source metadata, representation, and registration. | Mandatory actual past-question delivery. |
-| O-05 | Automatic checks, acceptance thresholds, reviewer interface, and rejection/revision/version policy. | Question-bank publication. |
-| O-06 | AI provider/model, input data, history selection/window, output structure, availability, retries, and failure handling. | Review, feedback, and privacy. |
-| O-07 | Exam timer, expiry, playback rules, tablet classification, and supported configurations. | Examination flow and access. |
-| O-08 | App closure versus backgrounding, network-loss detection, termination messaging, and abandoned-attempt treatment. | Interruption handling. |
-| O-09 | Signup validation, passwords, duplicate registration, recovery, verification, account deletion, and logout location. | Account access and lifecycle. |
-| O-10 | Goal onboarding and recommendation/selection rules. | Target matching. A separate AI recommendation service is unconfirmed. |
-| O-11 | History fields, ordering, retention, review availability, and cross-device behavior. | Completed-session access. |
-| O-12 | UI toolkit, API framework/contracts, MusicXML version/profile/compression/validation, database/media storage, deployment, and measurable quality targets. | Technical implementation and interoperability. |
-
-TBD entries remain unresolved decisions rather than defaults. Affected stories need the relevant product and technical agreements before their detailed implementation can be considered specified.
+| O-01 | Notation input UI | **Resolved:** free handwriting with Apple Pencil on a fixed staff template; answer sent as PNG. |
+| O-02 | Grading rules | **Resolved for now:** a single AI evaluation (vision model compares the image with the correct MusicXML) guided by written notation rules N1-N8 (accidentals, courtesy naturals, beaming by beat, rhythm notation). Notation-convention issues are reported but not deducted. The rule-based first pass from v0.1 was dropped. Accuracy thresholds: Iteration 3. |
+| O-03 | Question parameters | **Resolved for current content:** 8 bars, treble clef, C major, meters 4/4, 3/4, 6/8, fixed segment schedule. Difficulty levels: US-P4. |
+| O-04 | Past-exam acquisition | Deferred. |
+| O-05 | Content review workflow | Partly resolved: automatic checks exist (`test_content.py`, hash checks). The review step is part of US-P2. |
+| O-06 | AI provider, output, failures | **Resolved:** OpenRouter, model fixed per job, JSON schema output, explicit retry only. |
+| O-07 | Exam timer and device | **Resolved:** advisory timer, no auto-submit; iPad only. |
+| O-08 | Interruption | **Changed:** v0.1 ended a session on app closure. v0.2 keeps the attempt; the drawing and playback position are restored and the timer keeps running. |
+| O-09 | Account policies | Open; part of US-P1. |
+| O-10 | Goal onboarding | Partly resolved: goal selection exists (US-11); recommendations are deferred. |
+| O-11 | History | Local history implemented (US-08); server history is US-P3. |
+| O-12 | Technical stack | **Resolved:** see Design Documentation. |
 
 ## 9. References
 
-- [solfege Figma wireframe](https://www.figma.com/design/6gHXiynAfsGJqwGIGrGjjZ): screen identifiers and visual design reference.
-- [EarMaster official website](https://www.earmaster.com/): competitor description, checked 21 October 2026.
-- [Complete Ear Trainer official website](https://completeeartrainer.com/): competitor description, checked 21 October 2026.
+- [Design Documentation](Design-Document)
+- API contract v0.6.0: [`docs/sori-api/API-CONTRACT.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/sori-api/API-CONTRACT.md)
+- Notation feedback rules and review cases: [`backend/sori/notation-rules-v1.txt`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/backend/sori/notation-rules-v1.txt), [`docs/NOTATION-REVIEW.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/NOTATION-REVIEW.md)
+- [EarMaster](https://www.earmaster.com/) and [Complete Ear Trainer](https://completeeartrainer.com/) official websites
