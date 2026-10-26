@@ -9,9 +9,9 @@
 - ⚠️ Blockers: X
 
 👤 **홍승재**
-- ✅ Yesterday:
-- 🔧 Today:
-- ⚠️ Blockers:
+- ✅ Yesterday: iteration 2 마무리
+- 🔧 Today: iteration 3 kickoff meeting
+- ⚠️ Blockers: none
 
 </details>
 
