@@ -4,9 +4,9 @@
 <summary>2026-10-26</summary>
 
 👤 **조정현**
-- ✅ Yesterday:
-- 🔧 Today:
-- ⚠️ Blockers:
+- ✅ Yesterday: iteration 2 완료, 시험 모드까지 구현
+- 🔧 Today: iteration 3 구현 범위 회의
+- ⚠️ Blockers: X
 
 👤 **홍승재**
 - ✅ Yesterday:
