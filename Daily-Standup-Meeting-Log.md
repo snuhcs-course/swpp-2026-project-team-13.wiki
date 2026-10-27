@@ -24,9 +24,9 @@
 - ⚠️ Blockers:
 
 👤 **홍승재**
-- ✅ Yesterday:
-- 🔧 Today:
-- ⚠️ Blockers:
+- ✅ Yesterday: Iteration 3 kickoff meeting
+- 🔧 Today: too busy...
+- ⚠️ Blockers: none
 
 </details>
 
