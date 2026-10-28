@@ -27,9 +27,9 @@
 ### 2026-10-28
 
 👤 **조정현**
-- ✅ Yesterday:
-- 🔧 Today:
-- ⚠️ Blockers:
+- ✅ Yesterday: 
+- 🔧 Today: 실제 연습문제 대량 채보(The Trained Ear, 고난도 청음), 악보 feature 추출
+- ⚠️ Blockers: 실제 시험과 구분하기 어려울 정도로 생성하기 위해서 어떻게 해야 할까
 
 👤 **홍승재**
 - ✅ Yesterday:
