@@ -32,9 +32,9 @@
 - ⚠️ Blockers: 실제 시험과 구분하기 어려울 정도로 생성하기 위해서 어떻게 해야 할까
 
 👤 **홍승재**
-- ✅ Yesterday:
-- 🔧 Today:
-- ⚠️ Blockers:
+- ✅ Yesterday: none
+- 🔧 Today: login feature 구현 시작
+- ⚠️ Blockers: none
 
 ### 2026-10-29
 
