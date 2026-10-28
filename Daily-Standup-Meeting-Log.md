@@ -39,9 +39,9 @@
 ### 2026-10-29
 
 👤 **조정현**
-- ✅ Yesterday:
-- 🔧 Today:
-- ⚠️ Blockers:
+- ✅ Yesterday: 미니게임 멜로디 런 초안 구현, 악보 feature 추출 방법 고안
+- 🔧 Today: 
+- ⚠️ Blockers: 마음에 안든다 ㅠㅠ
 
 👤 **홍승재**
 - ✅ Yesterday:
