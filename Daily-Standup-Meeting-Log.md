@@ -102,7 +102,7 @@
 👤 **홍승재**
 - ✅ Yesterday:
 - 🔧 Today:
-- ⚠️ Blockers:
+- ⚠️ Blockers: 
 
 ### 2026-11-03
 
@@ -117,8 +117,8 @@
 
 👤 **홍승재**
 - ✅ Yesterday:
-- 🔧 Today:
-- ⚠️ Blockers:
+- 🔧 Today: 중간 회의, auth 개선, 메인 ui refactor
+- ⚠️ Blockers: auth 보안 관련
 
 ### 2026-11-04
 
