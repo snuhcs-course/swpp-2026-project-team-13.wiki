@@ -256,7 +256,7 @@ memory run 튜토리얼이 2가지 게임별로 따로 있어야하는데 같이
 👤 **조정현**
 - ✅ Yesterday:
 - 🔧 Today:
-- ⚠️ Blockers:
+- ⚠️ Blockers: 튜토리얼 아이콘과 내용 수정
 
 👤 **홍승재**
 - ✅ Yesterday:
