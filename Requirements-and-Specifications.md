@@ -82,7 +82,7 @@ The first UAT session was held on 2026-11-16 with one external tester on the dem
 
 **v0.4 mismatch, resolved.** The Week 12 sheet described numbered mini-game levels that were never merged into `main` (US-14, US-15, US-20). The level maps were not merged; the second-session sheet instead tests the three mini-games together as one "Minigames" block (10 steps) reached through the staircase of US-21.
 
-The second UAT session was held on 2026-11-23 with two testers (iPad Pro 11" and iPad Air 13", Apple Pencil) on the build of [PR #28](https://github.com/snuhcs-course/swpp-2026-project-team-13/pull/28) (sheet `UAT_Team13_PR28.xlsx`, 30 steps per tester; the TA sheet was left untested). 58 of 60 steps were accepted; the two rejections were a loading message that flashed too briefly (US-09) and a history button the tester could not find (US-08). Details are in the Testing Documentation (section 5.2) and `UAT_Analysis_Report_Cycle2_Team13.pdf`. The build tested then already had the level test, but predates Exam result acknowledgement, the consents, the Practice discard policy and the fixed mini-game sets in Daily Training; those parts of US-01, US-08, US-09 and US-19 have not been through a UAT session.
+The second UAT session was held on 2026-11-23 with two testers (iPad Pro 11" and iPad Air 13", Apple Pencil) on the build of [PR #28](https://github.com/snuhcs-course/swpp-2026-project-team-13/pull/28) (sheet `UAT_Team13_PR28.xlsx`, 30 steps per tester; the TA sheet was left untested). 58 of 60 steps were accepted; the two rejections were a loading message that flashed too briefly (US-09) and a history button the tester could not find (US-08). Details are in the Testing Documentation (section 5.3), the filled sheet `team13-iter5-uat.xlsx` and `UAT_Analysis_Report_Cycle2_Team13.pdf`. The build tested then already had the level test, but predates Exam result acknowledgement, the consents, the Practice discard policy and the fixed mini-game sets in Daily Training; those parts of US-01, US-08, US-09 and US-19 have not been through a UAT session.
 
 ### 5.2 User stories
 
@@ -472,7 +472,7 @@ Screens: S3, S6, S20.
 
 As a learner, I want to choose the instrument that plays the melody, so that I can practise with a familiar or unfamiliar timbre.
 
-**AC 1. Given** I open settings, **when** I pick an instrument under "악기 음색" (클래식 그랜드 피아노, 전기 피아노, 하프시코드 or 비브라폰), **then** the choice is saved on this iPad and used for the scale and melody from the next prepared playback, for measure playback in review and for the menu key sounds. Tempo and schedule do not change.
+**AC 1. Given** I open settings, **when** I pick an instrument under "악기 음색" (클래식 그랜드 피아노, 전기 피아노, 하프시코드 or 비브라폰), **then** the choice is saved on this iPad and used for the scale and melody from the next prepared playback, for measure playback in review and for the menu key sounds. Tempo and schedule do not change. The mini-games still always use the piano; this was reported in UAT cycle 2 and is not fixed yet.
 
 **AC 2. Given** I do not want key sounds on menus, **when** I turn off "메뉴 건반 소리", **then** the home and staircase keys are silent; answer keyboards in the games always sound.
 

@@ -489,7 +489,7 @@ Deviations: the first-run tutorial opening automatically (US-14, US-15, US-20 st
 
 **Changes to the script.** After cycle 1 the script was rewritten for the builds of PR #27 and PR #28 (`UAT_Team13_PR27.xlsx`, `UAT_Team13_PR28.xlsx`): 30 steps over the same seven stories (US-01 5, US-08 5, US-09 8, US-14 4, US-20 3, US-15 3, US-19 2). The learning goal steps were removed with the feature (PR #27), and the mini-game stories follow the Minigames staircase and the overlay tutorials of PR #28. The first Exam now starts with the level test (PR #25).
 
-Session: 2026-11-23, two testers, iPad Pro 11-inch and iPad Air 13-inch with Apple Pencil. The TA sheet was left "Not Tested" and is not counted. The filled sheets are summarised in `UAT_Analysis_Report_Cycle2_Team13.pdf`; the per-step results are not in the repository copies of the sheets.
+Session: 2026-11-23, two testers, iPad Pro 11-inch and iPad Air 13-inch with Apple Pencil. The TA sheet was left "Not Tested" and is not counted. The filled sheet with every step result is submitted as `team13-iter5-uat.xlsx` and summarised in `team13-iter5-uat-analysis.pdf` (`UAT_Analysis_Report_Cycle2_Team13.pdf`).
 
 | Story | Tester 1 | Tester 2 | Acceptance |
 | --- | ---: | ---: | ---: |
@@ -504,7 +504,18 @@ Tester 2 rated every step 5/5; tester 1 left satisfaction empty. Five of seven s
 
 Rejections: US-09 step 2, the level test loading message "레벨 테스트 문제를 준비하는 중이에요" flashed too briefly to be seen on a fast test server; US-08 step 5, the tester could not find the practice record, reachable only through an unlabelled clock icon on the home screen. Comments on accepted steps: mini-games always used the piano even when another instrument was chosen (bug); long AI feedback was cut off without a visible way to read the rest; no drop hint in step 3 of the Rhythm puzzle tutorial; no animation when Echo Dragon loses a heart.
 
-Follow-up in the TestFlight build: the home button now reads "연습 기록", and Echo Dragon animates lost hearts (`docs/BETA-FEEDBACK-2026-12-02.md`). The other items (minimum time for the loading message, instrument choice in the mini-games, full AI feedback, the tutorial drop hint) have not been re-checked against the report for this document. A third cycle with the TA, re-testing the two rejected steps, has not taken place.
+Follow-up, checked in the code of the TestFlight build:
+
+| Finding (priority in the report) | Status |
+| --- | --- |
+| Loading message too brief (high) | **Open.** The message is still shown only while the request runs; no minimum display time. |
+| History button hard to find (high) | **Open.** The home entry is still an icon without a text label (only its accessibility label reads "연습 기록"), and self-grading has no "연습 기록에서 보기" button. |
+| Mini-games ignore the chosen instrument (high) | **Open.** Memory run, Rhythm puzzle and Echo Dragon still load the piano (`ClassicalPiano.load()` in their audio classes). |
+| AI feedback cut off (medium) | **Open.** The coaching text is still limited to three lines; tapping it opens the full text in a popover, but nothing shows that it can be tapped. |
+| Rhythm puzzle tutorial step 3 (medium) | **Partly.** "다음" now stays disabled until the tap and drag are done (PR #32); a drop hint when the step opens was not added. |
+| Heart animation (low) | **Done.** A lost heart scales up, floats and fades (`EchoIntervalStageView.swift`). |
+
+A third cycle with the TA, re-testing the two rejected steps, has not taken place.
 
 ## 6. Alpha and beta testing (Iteration 5)
 
