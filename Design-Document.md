@@ -854,7 +854,7 @@ sequenceDiagram
   Wk->>Wk: validate result (ai-melodic-v4), invalid coach → short fallback
   Wk->>DB: one transaction: lock attempt, job completed, ExamRatingChange, rating += delta
   App->>API: GET result/ → completed + rating_change
-  App-->>U: correct score with error marks, score, rating change, full feedback; one automatic replay
+  App-->>U: correct score with error marks, score, rating change, full feedback, one automatic replay
   App->>API: POST result-viewed/ {job_id} (only once the result is on screen)
   API->>DB: exam_result_viewed_at = now → Exam appears in me/activity/
   opt beta survey enabled
