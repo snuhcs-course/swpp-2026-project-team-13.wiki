@@ -6,8 +6,8 @@ Version 0.5 | 13 December 2026 | Final update
 - **Final build:** `main` commit `b5fe7ccd` (merge of PR #36, 2026-12-06), same app code as TestFlight **0.1.0 (2)**. All automated tests pass; CI on that push passed ([run 47648929095](https://github.com/snuhcs-course/swpp-2026-project-team-13/actions/runs/47648929095)).
 - **Line coverage (2026-12-10, `b5fe7ccd`):** backend 92.02 % and `SolfegeCore` 88.09 % (target 70 %, met); iPad app 59.93 % overall, with Services 81.7 % (target 80 %, met) and Views 49.2 % (target 50 %, missed; 12 screens never rendered). Coverage is still not run in CI (3.2, 3.5).
 - **UAT:** acceptance rose from 76 % (cycle 1, 56 of 74 steps) to 96.7 % (cycle 2, 58 of 60 steps) (section 5).
-- **Alpha:** 3 testers, SUS 85 / 77.5 / 60, mean **74.2** (6.1).
-- **AI grading:** the formal evaluation set with thresholds (4.1) was never run, so no accuracy is claimed. Only exploratory evaluations exist (4.3).
+- **Alpha:** fixes from tester reports; the audio lifecycle fix was verified with 50 repetitions on the real audio path (6.1).
+- **AI grading:** the formal evaluation set with thresholds (4.1) was never run, so no accuracy is claimed.
 - **Beta:** closed TestFlight beta on build 2, 2026-12-07 to 12-13; results not yet aggregated (6.2).
 
 ## 1. Document revision history
@@ -18,7 +18,7 @@ Version 0.5 | 13 December 2026 | Final update
 | 0.2 | 2026-11-06 | Iteration 3: renamed solfège; schedule, merge rule, new-code policy; first coverage on `806e1ed`; AI evaluation plan (not run); UAT plan. |
 | 0.3 | 2026-11-20 | Iteration 4: script-suite results on `435e40e` (coverage run unfinished); AI plan adjusted for grading v2/v3; UAT cycle 1 results. |
 | 0.4 | 2026-12-04 | Iteration 5: tests of TestFlight 0.1.0 (1); three parallel iPad CI jobs; CI for PRs #23-#34; UAT cycle 2; alpha and beta plan. |
-| 0.5 | 2026-12-13 | Final update. Final build `b5fe7ccd` = TestFlight 0.1.0 (2), CI run 47648929095. Coverage re-measured on 2026-12-10 against the targets (3.2, 3.5). `efb0801c` failure and fix `17274016`. AI section leads with its status; exploratory evaluations added (4.3). Findings-to-fixes table (5.4). Alpha SUS (6.1), beta status (6.2, 6.3), final action items (7). Text shortened; per-iteration summaries, PR test counts, UAT step procedures and superseded action lists condensed (full text in the wiki page history). |
+| 0.5 | 2026-12-13 | Final update. Final build `b5fe7ccd` = TestFlight 0.1.0 (2), CI run 47648929095. Coverage re-measured on 2026-12-10 against the targets (3.2, 3.5). `efb0801c` failure and fix `17274016`. AI section leads with its status (4). Beta status (6.2, 6.3), final action items (7). Text shortened; per-iteration summaries, PR test counts, UAT step procedures and superseded action lists condensed (full text in the wiki page history). |
 
 This document states how solfège is verified, so that anyone on the team can rerun the tests and compare the numbers with goals set in advance. Each activity has a **Plan** and **Results** part. Submitted plans are not rewritten; a changed goal stays next to the original with its reason. The system is described in the [Design Documentation](Design-Document), the user stories in [Requirements & Specifications](Requirements-and-Specifications).
 
@@ -275,7 +275,7 @@ Lowest at the time: backend `solfege/assessment.py` (82 %, untriggered rejection
 
 ## 4. AI module testing (from Iteration 3)
 
-**Status: the formal evaluation (4.1) was never run, so no grading accuracy is claimed.** The evaluation set, thresholds and runner were never committed. Model, prompt and difficulty decisions were instead based on exploratory evaluations (4.3), which have narrower conditions.
+**Status: the formal evaluation (4.1) was never run, so no grading accuracy is claimed.** The evaluation set, thresholds and runner were never committed.
 
 The AI module is the Exam grader: a vision LLM receives the learner's handwritten answer (PNG), the reference score (MusicXML) and a fixed prompt, and returns a transcription, a 0-100 score, pitch and rhythm accuracy, measure-level annotations and Korean coaching under a strict JSON schema (`solfege/assessment.py`). Section 3 tests the pipeline with mocked responses; this section concerns the model's answers.
 
@@ -320,17 +320,7 @@ Planned order to show that thresholds preceded results: (1) cases, images and `t
 
 **Formal evaluation: not run** in Iterations 3, 4, 5 or by the final build. The course required first results in Iteration 3; this requirement is not met.
 
-**Exploratory evaluations (October-December 2026).** They are not the formal set and cannot be read as accuracy figures.
-
-| Evaluation | Condition | Result | What it does not show |
-| --- | --- | --- | --- |
-| Recognition model comparison (2026-10) | 6 multimodal LLM configurations on 3 real handwritten excerpts; 30 calls (initial comparison of 6, then repeats of 2 selected) | One model matched 141 of 143 notes/rests to the reference but "repaired" a learner's missing dot. The selection criterion became preserving the learner's actual mistakes, not agreement with the reference. Specialist OMR tools tried earlier (HOMR, JAZZMUS, HOMUS) misread beams, accidentals and dots. | Accuracy on a representative answer set |
-| Image-only check | 2 models × 3 images = 6 calls | High agreement while the reference XML is in the prompt cannot be read as independent recognition accuracy. | - |
-| Latency | Mean of 9 repeated medium-effort runs on those excerpts | 56.7 s | Production latency |
-| Coaching style | 60 synthetic feedback examples, 18 kept by developer preference; prompts A/B/C on 6 representative real answers, 24 calls (6 grading + 18 coaching) | One image-aware call replaced two calls, because the separate coaching call lost handwriting detail. | A learner study; coaching on serious errors (all 6 baseline scores were 97-100) |
-| Difficulty model | Nonlinear content score (out-of-key notes, interval variety, leaps, onset density, tonal focus, syncopation) plus key-signature and actual-tempo adjustment | Fully separated three development cohorts (193 / 14 / 59 exercises); 1,937 questions mapped to Levels 1-9; Spearman 0.9624 against a supplied 10-step ranking | Calibration against learner performance (fitted to those cohorts) |
-
-**Other checks.**
+**What was checked instead.**
 - **Pipeline contract tests** with mocked provider output, including single-call grading (`tests_single_call`: a coaching validation failure does not discard a valid score) and the AI consent receipt required before the worker reads or sends an answer. They test the pipeline, not the model.
 - **Weekly human review during the beta** (`grading_review sample --count 10 --copy-images`, then `grading_review score .../review.csv`; design in `docs/TELEMETRY-DESIGN.md` 4.5): ten learner gradings a week, re-graded by a team member; reports the share within ±10 points, mean absolute and signed differences and Jaccard agreement of error measures per `prompt_version`. **Results: not recorded.**
 - **Operational safeguards:** kill switch `AI_GRADING_ENABLED` and `check_alerts` for grading failures (section 6).
@@ -405,32 +395,16 @@ Follow-up, checked in the code at `b5fe7ccd`:
 | Rhythm puzzle tutorial step 3 (medium) | **Partly** (as of 2026-12-04): "다음" waits for the tap and drag (PR #32); no drop hint. |
 | Heart animation (low) | **Done.** A lost heart scales up, floats and fades. |
 
-### 5.4 Findings and fixes across evaluations
-
-| Source | Finding | Change |
-| --- | --- | --- |
-| Heuristic evaluation | Text-heavy tutorial | Overlay tutorials |
-| Heuristic evaluation | Grading progress invisible | Grading stage display; retry of the same answer on failure |
-| UAT cycle 1 | Tutorial did not appear | Tutorial runs automatically on first use |
-| UAT cycle 1 | Self-grading popover position; unclear result save | Self-grading screen redesigned with a single save |
-| UAT cycle 2 | AI feedback truncated; no feedback when an Echo Dragon heart is lost | Full feedback display; heart-loss animation |
-| Alpha | Crash during playback on the self-grading screen | Audio lifecycle restructured (6.1) |
-
-Two expert interviews (a music educator, ~30 min; a composition major, ~53 min) were not acceptance tests. Both named the same core need: a review loop of listening again, fixing the answer and comparing it with the reference, with automatic segment replay and separate pitch and rhythm training.
-
 ## 6. Alpha and beta testing (Iteration 5)
 
-The alpha gave a mean SUS of 74.2 and found one crash, fixed before the beta. The beta ran on TestFlight 0.1.0 (2) from 2026-12-07 to 12-13; its results are not yet aggregated.
+Alpha findings were fixed before the beta. The beta ran on TestFlight 0.1.0 (2) from 2026-12-07 to 12-13; its results are not yet aggregated.
 
 ### 6.1 Alpha (internal and UAT testers, Iteration 5 until 2026-12-03)
-
-**Usability: SUS 85, 77.5 and 60 from 3 testers, mean 74.2** (the common SUS average is 68).
 
 **Builds.** Unsigned arm64 IPAs from CI (`solfege-iPad-install`), installed with Sideloadly or Xcode, taken only from runs whose checks passed, e.g. PR #26 ([run 45033056866](https://github.com/snuhcs-course/swpp-2026-project-team-13/actions/runs/45033056866)) and the integrated PR #28 build used for UAT cycle 2 ([run 45120026857](https://github.com/snuhcs-course/swpp-2026-project-team-13/actions/runs/45120026857)). From PR #34 they carry build channel `alpha` and the CI run number, so their telemetry is separate from TestFlight.
 
 **Findings and fixes.**
-- **Crash** during playback on the self-grading screen: audio lifecycle restructured (PR #28), verified with 50 repetitions on the real audio path (3.5); a 12 ms fade before pausing addresses clicks at stop.
-- Leaving Practice mid-question now discards it; leaving an Exam keeps the session.
+- **Audio lifecycle** (PR #28): playback stopping or failing after repeated use; fixed and verified with 50 repetitions on the real audio path (3.5); a 12 ms fade before pausing addresses clicks at stop.
 - Beta feedback list of 2026-12-02 (PR #32, `docs/BETA-FEEDBACK-2026-12-02.md`): unseen Exam result shown before a new recommendation, scale at a fixed tempo, error marks coloured on the notes, settings and history layout, button sounds, sign-up consent checklist.
 
 **Telemetry exit check** (`docs/TELEMETRY-DESIGN.md` 7: each core Firebase event, one Crashlytics crash and the Performance traces arrive once in DebugView; one test attempt appears in `learning_report`): **not recorded.**
@@ -439,7 +413,7 @@ The alpha gave a mean SUS of 74.2 and found one crash, fixed before the beta. Th
 
 **Status (2026-12-13): results not yet aggregated.** No beta numbers are reported here.
 
-**Build and server.** TestFlight **0.1.0 (2)**, archived 2026-12-06 with the app code of `b5fe7ccd` (build 1 of 2026-12-03 was replaced). Server `https://team13.swpp-2026-a.snu.ac.kr/api/v1/` with migrations up to `0015` and `AI_GRADING_ENABLED`, `ALERT_WEBHOOK_URL`, `LEARNING_REPORT_TEAM_USERS` set. Testers were mainly composition undergraduates; eligibility: aged 14 or older, terms and privacy policy v2 accepted. Analytics and crash reporting only for accounts that opted in; AI grading only after the separate AI consent. AI feedback star ratings are collected.
+**Build and server.** TestFlight **0.1.0 (2)**, archived 2026-12-06 with the app code of `b5fe7ccd` (build 1 of 2026-12-03 was replaced). Server `https://team13.swpp-2026-a.snu.ac.kr/api/v1/` with migrations up to `0015` and `AI_GRADING_ENABLED`, `ALERT_WEBHOOK_URL`, `LEARNING_REPORT_TEAM_USERS` set. Eligibility: aged 14 or older, terms and privacy policy v2 accepted. Analytics and crash reporting only for accounts that opted in; AI grading only after the separate AI consent. AI feedback star ratings are collected.
 
 **What is measured** (definitions in `docs/TELEMETRY-DESIGN.md` 3; team accounts excluded):
 

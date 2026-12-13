@@ -981,7 +981,6 @@ Scores are restricted MusicXML rendered to MIDI on the device, played by one pre
 
 One AI request per Exam job reads the handwriting image, scores it against the reference, locates errors and writes teacher-style coaching. The design preserves the learner's actual mistakes: the prompt forbids "correcting" the handwriting toward the answer.
 
-- **Why this design.** In October exploratory runs (6 multimodal LLM configurations on 3 real handwritten excerpts, 30 calls) one model matched 141 of 143 notes/rests to the reference but "repaired" a learner's missing dot; specialist OMR tools (HOMR, JAZZMUS, HOMUS) misread beams, accidentals and dots. So the selection criterion became preservation of mistakes, not agreement with the reference. Coaching moved into the grading call because a separate call lost handwriting detail. These were small development runs, not the formal evaluation, which was never run (Testing section 4).
 - **Input.** `grading-prompt-v5.txt` + `notation-rules-v2.txt` (prompt version `exam-single-v4-teacher-1`, full text stored per job), the coaching instructions `coaching-prompt-teacher-v1.txt` (`exam-coach-teacher-1`), the reference `score.xml`, the answer PNG and a frozen `coaching_context`. A retry for the same answer reuses that history. New Exams use `ai-melodic-v4`; older attempts keep their version.
 - **Own-Exam history.** At most eight of the same learner's earlier completed Exams: per Exam the error-type counts, up to 12 observations (type, measure, message ≤ 240 characters) and its key, meter and tempo. Earlier scores, difficulty, rating and identity are not sent. The prompt says the history is for coaching only and must not affect recognition or the score.
 - **Consent.** The worker refuses a job whose `consent_snapshot` no longer matches, before opening the image.
@@ -1001,7 +1000,6 @@ Unchanged since v0.3. Feature v1 describes what a score contains, for question s
 One pinned difficulty score orders every general question, fixes the Practice levels and the frozen Practice/Exam split, and is the scale of the Exam rating.
 
 **Difficulty `practice-difficulty-2`** (`difficulty.py`, [`docs/PRACTICE-DIFFICULTY-V2.txt`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/PRACTICE-DIFFICULTY-V2.txt)).
-- **Why beyond note count.** Instead of counting notes, the score combines out-of-key notes, interval variety, leaps, onset density, tonal focus and syncopation with key-signature and actual-tempo adjustments. This combination fully separated three development cohorts (193 / 14 / 59 exercises) and reached Spearman 0.9624 against a supplied 10-step ranking. Both results are fits to development data, not learner performance; there is no learner calibration yet (Testing section 4, section 5).
 - **Content score.** Pitch terms A = H + 0.7P, rhythm terms B = 60C + 4J + 8N + 30U and R = 2S + T + E/4: `content = 38σ(5(A−10)) + 38σ(0.6(B−50)) + 19B/(B+40) + 5R/(1+R)`. Krumhansl-Kessler profiles for tonality; 5/8 and 7/8 use the grouping with the fewest syncopations.
 - **Key burden** per bar `(2k + 0.5k²)(0.8 + 0.2u)` (k = sharps or flats, u = share of signature letters used), duration-weighted.
 - **Final score** `max((content + key) × actual tempo / reference tempo, floor)`, floors 0 / 7.5 / 9.5 for 0 / 1 / 2+ signature accidentals.
@@ -1079,7 +1077,7 @@ Each row leads with the decision; the reason follows in one line.
 | Network client | Redirects refused; tokens only to the API origin; 401 stops; 5xx, 429 and transient errors retried twice with backoff. A TLS failure without a certificate error is retried once on a fresh session after 0.35 s, only for GET/HEAD or requests with an Idempotency-Key; certificate errors are never retried and show a date/time hint. | No token leaks or retry storms; a dropped TLS handshake no longer looks like a failed submission. |
 | Concurrency | `@MainActor` UI state, one `AppModel` operation at a time, row locks, leases, fixed lock order. | No races or deadlocks. |
 | Undo/redo | `DrawingController` observes `NSUndoManager`. | PencilKit does not tell SwiftUI. |
-| Result review | Same sheet geometry for answer and correct score; one automatic replay of a fresh Exam result; colour marks without popovers; marked bars replay on tap. | Supports the listen-again → compare loop the expert interviews asked for (Testing), without covering the score. |
+| Result review | Same sheet geometry for answer and correct score; one automatic replay of a fresh Exam result; colour marks without popovers; marked bars replay on tap. | The learner can listen again and compare with the correct score without anything covering it. |
 | Self-assessment recovery | The exact body and key are saved before sending; local and server marks are never merged. | A lost response cannot overwrite a later edit. |
 | Finger writing | Pencil only unless "손가락으로 쓰기" is on (off by default, stored per iPad); the writing tutorial mentions it. | A resting palm must not draw, but learners without a Pencil must still write. |
 | Reveal confirmation | Stages and Daily items ask once before showing an answer; free play does not. | A tap must not silently forfeit a clear or a Daily item. |
@@ -1112,8 +1110,8 @@ The final build is complete for the closed beta, but AI quality and difficulty a
 
 | Area | Current state (`b5fe7ccd`) | Possible next step |
 | --- | --- | --- |
-| AI accuracy and coaching | The formal evaluation set (Testing 4.1) was never run; only small exploratory runs exist. `grading_review` results are not recorded. Beta star ratings are collected but not aggregated. | Aggregate the beta ratings, run the fixed evaluation and a human review. |
-| Difficulty and rating calibration | Difficulty is fitted to development cohorts and a supplied ranking; `exam-rating-1` and the level test thresholds are chosen by design. No learner calibration. | Re-fit with beta Exam results. |
+| AI accuracy and coaching | The formal evaluation set (Testing 4.1) was never run. `grading_review` results are not recorded. Beta star ratings are collected but not aggregated. | Aggregate the beta ratings, run the fixed evaluation and a human review. |
+| Difficulty and rating calibration | Difficulty weights were chosen by the team; `exam-rating-1` and the level test thresholds are chosen by design. No learner calibration. | Re-fit with beta Exam results. |
 | Advisory label | The Exam result shows no sentence labelling the AI score as a learning reference (NFR-10). | Add it to `ExamResultView`. |
 | UI test coverage | iPad app line coverage 59.93 % (Views 49.2 %), 12 screens never rendered in tests, no XCUITest target; coverage is not run in CI. | Add a few XCUITest flows and coverage to CI. |
 | CI stability | Hosted simulator audio aborts are absorbed by one test rerun; the cause is not diagnosed. Branch protection on `main` is not enabled. | Enable protection; investigate the audio-server timeouts. |

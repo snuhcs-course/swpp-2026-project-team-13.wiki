@@ -6,10 +6,10 @@ Version 0.6 | 13 December 2026 | Final update
 
 - **Product:** an iPad app for melodic dictation, the skill tested in Korean music entrance and teacher-certification exams.
 - **Platform:** iPadOS 17 or later, Apple Pencil (finger writing optional). Online app on the team server `https://team13.swpp-2026-a.snu.ac.kr/api/v1/`.
-- **Target users:** students preparing for Korean music exams; the closed beta (2026-12-07 to 12-13) mainly reached composition undergraduates aged 14 or older.
+- **Target users:** students preparing for Korean music exams; the closed beta (2026-12-07 to 12-13) was open to music majors aged 14 or older.
 - **Modes:** Daily Training; Minigames (30 fixed stages of Memory run, Rhythm puzzle and Echo Dragon); Practice with self-grading (1,550 questions in nine levels, plus 34 classical melodies); Exam with AI evaluation and a rating (387 questions, first-Exam level test).
 - **Final build:** `main` at `b5fe7ccd` (merge of PR #36, 2026-12-06; CI run 47648929095 passed), the same app code as **TestFlight 0.1.0 (2)**, which the beta testers received.
-- **Validation:** UAT acceptance rose from 76 % to 96.7 % (section 5.1); alpha SUS mean 74.2 (3 testers); beta results not yet aggregated.
+- **Validation:** UAT acceptance rose from 76 % to 96.7 % (section 5.1); beta results not yet aggregated.
 - **Open gaps:** AI accuracy not measured (NFR-11), advisory label missing on the Exam result (NFR-10), daily AI limits not enforced (NFR-04).
 
 ## 1. Document revision history
@@ -21,7 +21,7 @@ Version 0.6 | 13 December 2026 | Final update
 | 0.3 | 2026-11-06 | Renamed **solfège**. Accounts, Practice (self-grading) vs Exam (AI), Drill mini-games, level lists, classical library; stories renumbered. |
 | 0.4 | 2026-11-20 | Daily Training, 30-key Drill staircase with Echo Dragon, nine Practice levels, rating-based Exam with its own pool; first UAT session. |
 | 0.5 | 2026-12-04 | Beta preparation on TestFlight 0.1.0 (1): learning goals removed (US-03), consents (US-23), level test (US-22), contact form (US-24), fixed Minigames stages with tutorials, Daily streak, Practice discard on exit; second UAT session. |
-| 0.6 | 2026-12-13 | Final update for `main` `b5fe7ccd` = TestFlight 0.1.0 (2). Eleven stories updated for the post-12-04 changes (section 5.3). UAT outcome, findings table, expert interviews and alpha SUS added. Text shortened; old story-change tables condensed (5.4). |
+| 0.6 | 2026-12-13 | Final update for `main` `b5fe7ccd` = TestFlight 0.1.0 (2). Eleven stories updated for the post-12-04 changes (section 5.3). UAT outcome stated first (5.1). Text shortened; old story-change tables condensed (5.4). |
 
 This document states what solfège does for learners. The [Design Documentation](Design-Document) covers how it is built; the [Testing Documentation](Testing-Documentation) covers how it is verified.
 
@@ -52,9 +52,7 @@ The target customers are Korean students preparing for music exams with melodic 
 | Secondary music teacher-certification candidate (중등 음악 임용) | Exam-style dictation drills. |
 | Other learners (기타) | Low Practice levels and mini-games. |
 
-**Expert interviews** (a music educator, about 30 min; a composition major, about 53 min) confirmed the core need: a review loop of *listen again → fix the answer → compare with the reference*, automatic segment replay, separate pitch and rhythm training, and varied rhythm and meter questions. This supports self-grading with measure playback (US-08), the exam-format segments (US-11) and separate Memory run and Rhythm puzzle games (US-14, US-15).
-
-**Closed beta.** Free, 2026-12-07 00:00 to 2026-12-13 23:59 KST, on TestFlight 0.1.0 (2) against the team server. Open to music majors aged 14 or older (per the in-app terms and privacy policy); mainly composition undergraduates took part. There is no guardian consent, so under-14s are excluded. AI feedback star ratings were collected; results are not yet aggregated.
+**Closed beta.** Free, 2026-12-07 00:00 to 2026-12-13 23:59 KST, on TestFlight 0.1.0 (2) against the team server. Open to music majors aged 14 or older (per the in-app terms and privacy policy). There is no guardian consent, so under-14s are excluded. AI feedback star ratings were collected; results are not yet aggregated.
 
 ### 3.2 Scope
 
@@ -100,15 +98,6 @@ Screen IDs refer to section 7. Quoted Korean text is the exact text shown in the
 - **Cycle 1:** one external tester, demo build `ab39a46` (branch `iteration-4-demo`).
 - **Cycle 2:** two testers (iPad Pro 11", iPad Air 13", Apple Pencil), [PR #28](https://github.com/snuhcs-course/swpp-2026-project-team-13/pull/28) build, 30 steps each (`UAT_Team13_PR28.xlsx`). Rejected: a loading message that flashed too briefly (US-09) and a history button the tester could not find (US-08).
 - **Not yet through UAT:** behaviour added after the PR #28 build, including consents, Practice discard and the v0.6 changes.
-
-Findings from heuristic evaluation (HE), UAT and alpha, and the fixes in the build:
-
-| Source | Finding | Fix (story) |
-| --- | --- | --- |
-| HE | Text-heavy tutorial; grading progress invisible | Overlay tutorials (US-11, US-21); grading stage display and retry of the same answer (US-09) |
-| UAT 1 | Tutorial did not appear; self-grading popover position and result saving unclear | Tutorial runs on first use; self-grading redesigned with a single save (US-08) |
-| UAT 2 | AI feedback truncated; no feedback when an Echo Dragon heart is lost | Full feedback text (US-09 AC 7); heart-loss animation (US-20 AC 4) |
-| Alpha (3 testers, SUS 85 / 77.5 / 60, mean 74.2) | Crash during playback on the self-grading screen | Audio lifecycle restructured; 50 repetitions on the real audio path; 12 ms fade before pause (US-08) |
 
 ### 5.2 User stories
 
@@ -562,7 +551,7 @@ Most requirements are met. Open: daily AI limits (NFR-04), the advisory sentence
 | --- | --- | --- | --- |
 | NFR-01 | Platform | iPadOS 17.0+, iPad only. Pencil by default; finger input only with "손가락으로 쓰기" on, so a resting palm leaves no marks. Portrait and landscape on 11-inch and 12.9/13-inch iPads. | Deployment target 17.0; simulator checks in PR #27. |
 | NFR-02 | Exam fidelity | Playback follows the server's US-11 plan; count-in and melody share one gapless timeline; Exam playback cannot be paused or rewound. | Playback plan v4 stored with each attempt. |
-| NFR-03 | AI turnaround | A job finishes or fails within 240 s; target: typical result within 120 s. | Iteration 2: 47, 60 and 115 s. Exploratory: mean 56.7 s over 9 repeated medium-reasoning runs on 3 development excerpts (not production latency). Not measured on the deployed server. |
+| NFR-03 | AI turnaround | A job finishes or fails within 240 s; target: typical result within 120 s. | Iteration 2: 47, 60 and 115 s. Not measured on the deployed server. |
 | NFR-04 | AI cost control | No automatic paid retries; at most 3 jobs per attempt; **one** image-aware request per job for recognition, score, errors and coaching (`ai-melodic-v4`, prompt `exam-single-v4-teacher-1`, default GPT-6.1 Sol via OpenRouter, reasoning medium). No request without AI consent. `AI_GRADING_ENABLED=false` pauses grading. Only Exam calls the AI. **Daily per-user and server-wide limits are specified but not enforced.** | `backend/config/settings.py`; PR #31. Iteration 2: USD 0.057-0.095 per grading; current cost not measured. |
 | NFR-05 | Submission reliability | All write requests are idempotent. Answers are stored before success; grading survives app closure and server restarts; a rating is applied once per Exam; offline discards are queued. A transient TLS failure is retried once on a fresh session (GET/HEAD or idempotent requests); certificate errors are not. | Idempotency keys, worker leases, `pending-discards.json`; `ExamAPI.swift`, `NetworkDiagnostics.swift`. |
 | NFR-06 | Data integrity | Content files are verified by size and SHA-256. Published question versions never change; attempts keep their own snapshot, including the rating difficulty. | Asset checks in app and server; content manifest. |
@@ -570,7 +559,7 @@ Most requirements are met. Open: daily AI limits (NFR-04), the advisory sentence
 | NFR-08 | Password policy | At least 8 characters with a letter and a digit; the app shows the server's rules. | PR #12. |
 | NFR-09 | Size limits | Answer PNG 2660 × 1692 px, ≤ 10 MiB; MXL ≤ 1 MiB compressed, 4 MiB uncompressed; each content file ≤ 8 MiB. | Server and client validation. |
 | NFR-10 | Honesty of results | AI scores labelled advisory; demo results labelled and never replace failed grading; difficulty and rating shown as relative estimates; uncertain observations drawn as measure outlines. | **Gap (open):** the advisory sentence ("AI가 제공하는 학습 참고용 평가입니다…") was dropped in PR #22 and not restored. |
-| NFR-11 | AI accuracy | **No accuracy is claimed.** The formal evaluation (Testing Documentation 4.1) was never run. | Exploratory runs only, e.g. 6 model configurations on 3 handwritten excerpts (30 calls, 2026-10); see Testing Documentation 4. |
+| NFR-11 | AI accuracy | **No accuracy is claimed.** The formal evaluation (Testing Documentation 4.1) was never run. | Not measured; see Testing Documentation 4. |
 | NFR-12 | Offline use | Memory run and Echo Dragon stages work offline; Practice, Exam, Daily Training and Rhythm puzzle need the server; unsent work is kept and resent. | US-14, US-17, US-20, US-21. |
 | NFR-13 | Licensing | Every third-party asset ships with its licence or credit, viewable in the app. | GeneralUser GS, FreePats YDP Grand Piano, The Trained Ear (CC BY-SA 4.0), GTTM excerpts (CC BY-NC-SA 4.0), Leland (OFL 1.1), composer portraits; `content-attribution-v1.txt` (no YouTube or Naver names; no published question asset changed). |
 | NFR-14 | Install size and content | Installed builds download versioned, hash-verified content into a 100 MiB cache, separate from handwriting, answers and pending saves; the full bank is not bundled. Installed: the Minigames course (`drill-stage-sets-4`: 40 Memory run excerpts, 50 Rhythm rounds, 106 tiles; about 1.06 MiB in 34 files) and a small dev/test sample pack. | API v0.14.0, v0.16.0; `installed-minigames-v2.json`; slim bundle test in CI; `scripts/check_beta_release.py` checks the installed pack, sound fonts and `GoogleService-Info.plist`. |
@@ -676,7 +665,7 @@ Nine of the twelve v0.1 decisions are resolved, two are closed and one (O-05) is
 | --- | --- | --- |
 | O-01 | Notation input UI | **Resolved:** Apple Pencil handwriting; optional finger writing. |
 | O-02 | Grading rules | **Resolved:** AI in Exam (one image-aware request per job), self-grading in Practice, exact grading in mini-games; unreadable notes count wrong. Accuracy not measured (NFR-11). |
-| O-03 | Question parameters | **Resolved:** 8 bars, treble clef, 16 meters, up to six sharps or flats. 1,937 questions (Practice 1,550, Exam 387) mapped to Level 1-9 by a versioned difficulty score, fitted to development cohorts, not yet calibrated with learners. |
+| O-03 | Question parameters | **Resolved:** 8 bars, treble clef, 16 meters, up to six sharps or flats. 1,937 questions (Practice 1,550, Exam 387) mapped to Level 1-9 by a versioned difficulty score, not yet calibrated with learners. |
 | O-04 | Past-exam acquisition | **Closed:** dropped. |
 | O-05 | Content review workflow | **Partly resolved:** automatic checks and immutable versions; no formal human review. |
 | O-06 | AI provider, output, failures | **Resolved:** OpenRouter (default GPT-6.1 Sol, reasoning medium), fixed JSON schema, explicit retry only. |
