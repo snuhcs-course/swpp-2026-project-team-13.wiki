@@ -11,6 +11,7 @@ The final build is `main` commit `b5fe7ccd` (2026-12-06), the same app code as *
 | [Requirements & Specifications](Requirements-and-Specifications) | 0.6 (2026-12-13) | Customers, scope, user stories, NFRs, UI requirements |
 | [Design Documentation](Design-Document) | 0.6 (2026-12-13) | Architecture, data model, API, state machines, sequences, design patterns |
 | [Testing Documentation](Testing-Documentation) | 0.5 (2026-12-13) | Test schedule, unit/integration results, AI evaluation, UAT, alpha/beta testing |
+| [Release Readiness Report](Release-Readiness-Report) | 1.0 (2026-12-13) | Final beta build, telemetry, AI quality, defects, release decision |
 | [Iteration Meeting Log](Iteration-Meeting-Log) | | Iteration kickoff and review meetings |
 | [Daily Standup Meeting Log](Daily-Standup-Meeting-Log) | | Daily standups |
 
