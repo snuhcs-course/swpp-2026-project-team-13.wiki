@@ -1,26 +1,35 @@
 # solfège - Design Documentation
 
-Version 0.5 | 4 December 2026 | Iteration 5 update
+Version 0.6 | 13 December 2026 | Final update
+
+**At a glance (final build)**
+- **Architecture:** SwiftUI iPad client (iPadOS 17+) + Django 5.2 REST API on PostgreSQL 17 + a separate grading worker that calls OpenRouter. The AI key never reaches the device.
+- **Deployment:** Docker Compose on course team server A behind nginx and the school HTTPS proxy: `https://team13.swpp-2026-a.snu.ac.kr/api/v1/`.
+- **Contract and schema:** API contract v0.17.0 (several endpoints are still documented only in notes, section 3.5). Latest migration 0015.
+- **AI grading:** grading version `ai-melodic-v4`. One image-aware call per job returns recognition, score, error locations and teacher-style coaching (prompt `exam-single-v4-teacher-1`, default model `openai/gpt-6.1-sol`, reasoning `medium`).
+- **Content:** the server owns the bank: 1,974 questions: 1,940 general (1,937 in nine levels, Practice 1,550 / Exam 387; 3 hidden without a difficulty record) and 34 classical. Devices fetch versioned, hash-checked files into a 100 MiB cache. The app bundles only a sample pack and the fixed Minigames course `drill-stage-sets-4`.
+- **Final build:** `main` `b5fe7ccd` (merge of PR #36, CI run 47648929095). It has the same app code as TestFlight 0.1.0 (2), which the closed-beta testers used.
 
 ## 1. Document revision history
 
 | Version | Date | Description |
 | --- | --- | --- |
-| 0.1 | 2026-10-21 | Logical design baseline for the Android/Kotlin + Django plan. No code existed yet. |
-| 0.2 | 2026-10-26 | Rewritten from the implemented code: iPad (SwiftUI) client, Django REST + PostgreSQL + grading worker, OpenRouter integration, class and ER diagrams, state machines, API v0.6.0, notation feedback, engraved correct scores, instrument voices. |
-| 0.3 | 2026-11-06 | Iteration 3 update. Renamed to solfège. Added accounts (login, sign-up, deletion, rate limits, token rules), Practice/Exam modes with self-assessment, Exam recommendation, Feature v1 score analysis, Memory run and Rhythm puzzle, the classical library, content versions with multiple keys and meters, and gunicorn. API contract v0.13.0. Updated architecture, class, ER, state and sequence diagrams. |
-| 0.4 | 2026-11-20 | Iteration 4 update. Practice question bank (1,974 questions, 6,056 immutable versions) with difficulty score `practice-difficulty-2` and nine levels; frozen Practice/Exam pools; Exam rating `exam-rating-1` with three choices (new models `ExamRatingState`, `ExamRatingChange`, migration 0007); grading version `ai-melodic-v3` (no `needs_review`, note indices on the reference score), error marks on the correct score, short coaching from earlier Exams and an optional beta survey on AI feedback (`AIFeedbackRating`, migrations 0008-0009); online content delivery with a bounded client cache and a slim device bundle (API v0.14.0); v5/v6 answer sheets; Daily Training, Drill staircase and Echo Dragon on the client; redesigned playback controls (pause from position, segment jump in Practice) and Practice review playback. Updated architecture, class, ER, state and sequence diagrams. |
-| 0.5 | 2026-12-04 | Iteration 5 update, written against the first TestFlight build. Deployment on team server A behind nginx with public policy pages. First-Exam **level test** (migration 0010). Learning goal removed (0011, API v0.15.0). Beta consents: age confirmation, per-account AI sharing consent with a receipt frozen on each job (0012), service consents for terms, privacy and optional telemetry (0014), support messages (0013), server-side monthly history `me/activity/` (API v0.16.0). Explicit Exam result acknowledgement, `exam/progress/` and Practice discard (0014). **Single AI call** for recognition, grading, error locations and coaching (`ai-melodic-v4`). Telemetry: Firebase Analytics/Crashlytics/Performance only after consent, `client_stats` on submissions and Memory run/Echo Dragon plays, report and alert commands, AI grading kill switch (0015, API v0.17.0). Client: fixed stage course `drill-stage-sets-v3` installed in the app, Daily minigame pool and streak, audio lifecycle rules and a separate menu-key sound engine, faster start-up, finger writing toggle. New section 4 (design patterns). |
+| 0.1 | 2026-10-21 | Logical design baseline for the earlier Android/Kotlin + Django plan. |
+| 0.2 | 2026-10-26 | Rewritten from code: SwiftUI client, Django + PostgreSQL + grading worker, OpenRouter. First class, ER and state diagrams. API v0.6.0. |
+| 0.3 | 2026-11-06 | Renamed to solfège. Accounts, Practice/Exam modes, Feature v1, Memory run, Rhythm puzzle, classical library. API v0.13.0. |
+| 0.4 | 2026-11-20 | Practice bank and `practice-difficulty-2`, frozen pools, `exam-rating-1` (0007), `ai-melodic-v3` and beta survey (0008-0009), online content delivery (API v0.14.0), Daily Training, staircase, Echo Dragon. |
+| 0.5 | 2026-12-04 | TestFlight build 1: server A deployment, level test (0010), consents and support (0011-0014, API v0.15.0-v0.16.0), single AI call `ai-melodic-v4`, telemetry and kill switch (0015, API v0.17.0), installed stage course. New section 4 (design patterns). |
+| 0.6 | 2026-12-13 | Final update for `b5fe7ccd` / TestFlight 0.1.0 (2): conclusion-first and shorter, At a glance block. Teacher coaching with own-Exam history (`exam-single-v4-teacher-1`), full feedback, result autoplay, no popovers, TLS recovery, Reverb2 menu sound, finger writing, `drill-stage-sets-4`, Daily reveal confirmation, release checks, Debug IPAs, CI cache and retry. Limitations updated. |
 
-This document is for the development team. It reflects the **TestFlight build 0.1.0 (1)**, archived on 2026-12-03 from branch `testflight` at commit `fed02e5c`. That branch is `main` (`31aa17c`, after PRs #23-#32) plus the commits of the open PR #34 (`fix/telemetry-and-misc`, head `1949db5`) and `fed02e5c` (source attribution clean-up). The archive also contained these changes that are **not committed yet**: the "손가락으로 쓰기" toggle (`DrawingController.fingerDrawing`, stored in `sori.fingerDrawing`), the privacy policy v2 URL in `service-information.json` and the AI consent sheet, new `PrivacyInfo.xcprivacy` entries (customer support, crash, performance, diagnostics and device ID data), `LSRequiresIPhoneOS`, `-allowProvisioningUpdates` in `scripts/archive_testflight.py` and the local sound bank/Firebase file checks in `scripts/check_beta_release.py`. Story IDs (US-xx, NFR-xx) refer to [Requirements & Specifications](Requirements-and-Specifications). Test plans and results are in the [Testing Documentation](Testing-Documentation). The detailed wire contract is [`docs/solfege-api/API-CONTRACT.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/solfege-api/API-CONTRACT.md) (v0.17.0 on the build branch) with [`openapi.json`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/solfege-api/openapi.json); section 3.5 lists what it still leaves out.
+This document explains how solfège is built, for the development team. It describes `main` at `b5fe7ccd944efc4d5da41b8b9d76bb2b3dcf1b64` (2026-12-06). TestFlight 0.1.0 (2) was archived from the same app code; only `scripts/check_beta_release.py` changed after the archive. Build 1 (2026-12-03) came from an uncommitted working tree. Commit `38ecdb81` put those release fixes into the repository, so build 2 can be reproduced from `main`. Story IDs (US-xx, NFR-xx) refer to [Requirements & Specifications](Requirements-and-Specifications). Test plans and results are in the [Testing Documentation](Testing-Documentation). The wire contract is [`docs/solfege-api/API-CONTRACT.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/solfege-api/API-CONTRACT.md) v0.17.0 with [`openapi.json`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/solfege-api/openapi.json). Section 3.5 lists what they leave out.
 
-**About the old name.** The product was called SORI until v0.2. Stored data still depends on that name, so these values stay on purpose: the Django app label and `sori_*` tables, the `SORI` device folder, `sori.*` settings keys, the `org.snuhcs.team13.sori.*` Keychain service, score profiles such as `sori-monophonic-v4`, prompt versions such as `sori-exam-feedback-4-refnotes-1`, the `SORI_FULL_DEMO` build setting, and the Compose project and database name `sori`. Changing them would lose drawings, logins or server data.
+**Old name.** The product was called SORI until v0.2. Stored data still uses that name, so these values stay on purpose: the Django app label and `sori_*` tables, the `SORI` device folder, `sori.*` settings keys, the `org.snuhcs.team13.sori.*` Keychain service, profiles such as `sori-monophonic-v4`, the `SORI_FULL_DEMO` build setting and the Compose project and database `sori`. Renaming them would lose drawings, logins or server data.
 
 ## 2. System design
 
 ### 2.1 System architecture
 
-solfège is a **client-server** system. The iPad app handles everything time-critical and offline-capable: score parsing, audio synthesis, the playback schedule, handwriting, the mini-games and the Daily Training plan. The server owns accounts and consents, content (questions, difficulty, pools and mini-game catalogs), attempts, submitted answers, learning records, the Exam rating and AI grading. A separate worker process calls the external AI service, so HTTP requests never wait on the model. Since Iteration 5 the server runs on the course's **team server A** behind the school's HTTPS proxy and an nginx container, and the app can report crashes, hangs, feature usage and response times to Firebase, but only for accounts that accepted it.
+solfège is a **client-server** system. The iPad does everything time-critical or offline-capable: score parsing, audio synthesis, playback, handwriting, mini-games and the Daily Training plan. The server owns accounts and consents, content, attempts, answers, learning records, the Exam rating and AI grading. A separate worker calls the AI service, so no HTTP request waits on the model. Firebase receives reports only from accounts that allowed it.
 
 ```mermaid
 flowchart LR
@@ -94,128 +103,115 @@ flowchart LR
 
 | Feature | Flow |
 | --- | --- |
-| Account | Sign-up first loads `GET auth/consent-requirements/` (terms, privacy, optional telemetry, each with a version) and posts `auth/signup/` with `age_over_14` and `consents`. Login posts `auth/login/`. The token is stored in the Keychain, or in memory if "stay logged in" is off. After sign-in the app reads `GET me/consents/`; an account without the current required consents gets a full-screen consent sheet (`PUT me/consents/`). |
-| Practice | `GET questions/?collection=practice` (200 per page, Practice pool only) loads after the home screen is shown → pick a question → `POST attempts/` with `mode=practice` → prepare assets → write → upload PNG → `submit/` (with `client_stats` if telemetry is allowed) returns a `PracticeAssessment` → the learner marks measures → `PUT self-assessment/`. Leaving explicitly before the self-assessment is completed discards the attempt with `DELETE attempts/{id}/` (queued offline). No AI is involved. |
-| Exam | The first Exam of an account runs the **level test** (`exam/level-test/…`). Afterwards `GET exam/recommendations/` returns the stored three-choice offer, or the active or unacknowledged Exam → `POST attempts/` with `mode=exam` → prepare, write, upload → `submit/` requires the AI sharing consent and creates a `GradingJob` with a frozen consent receipt → the worker makes **one** OpenRouter request for recognition, score, error locations and coaching, and applies the rating change in the same transaction → the app polls `result/` → when the completed result is on screen the app posts `result-viewed/`, and only then does the Exam appear in History. |
-| Daily Training | Planned on the device for one local day: one Memory run set (4 questions) and one Rhythm puzzle set (up to 5) from a pool that excludes every question of the Minigames stairs, then two Practice questions. A streak counts consecutive fully finished days on the device. |
-| Minigames stairs | 30 stages. The stage course `drill-stage-sets-v3.json` (fixed questions per stage) is installed in the app and also served through the content manifest. Memory run stages have 4 questions, Rhythm puzzle stages 5, Echo Dragon stages 10 with three shared hearts. Progress is on the device. |
-| Memory run | Stage questions come from the installed pack; Daily sets and other catalogs (`memory-run-v3.json`, `memory-groove-v2.json`, melody XML) come from `content/manifest/` + `content/assets/{sha256}/`. Finished questions are sent to `POST drills/plays/` when telemetry is allowed. |
-| Rhythm puzzle | Stage rounds come from the installed pack (`rhythm-puzzle-installed-v1`); Daily rounds from the served catalogs. Finished plays go to `POST drills/rhythm/plays/` (regraded by the server); without telemetry consent the server answers 403 and the app keeps the play on the device only. |
-| Echo Dragon | Interval stages (`echo-interval-stages-1`) are generated on the device. Finished stages are sent to `POST drills/plays/` when telemetry is allowed. |
-| History and profile | `GET me/activity/?month=` returns the month's completed Practice and acknowledged Exam records, weekly and monthly counts and the rating (Korean time, weeks start on Monday). |
-| Support | `POST support/messages/` stores a title and body, with or without login; staff read them in Django admin. |
-| Policies | `/legal/privacy/`, `/legal/privacy-v2/` and `/legal/terms/` are public, login-free pages served by Django through nginx; the app also bundles text copies. |
+| Account | Sign-up loads `GET auth/consent-requirements/` and posts `auth/signup/` with `age_over_14` and `consents`. Login posts `auth/login/`. The token goes to the Keychain, or memory only if "stay logged in" is off. The home screen opens without waiting for `GET me/consents/`; analytics stays off until it answers, and missing required consents then open a full-screen sheet (`PUT me/consents/`). |
+| Practice | `GET questions/?collection=practice` (200 per page) loads after the home screen → `POST attempts/` (`mode=practice`) → prepare assets → write → upload PNG → `submit/` returns a `PracticeAssessment` → the learner marks measures → `PUT self-assessment/`. An explicit exit before that discards the attempt (`DELETE attempts/{id}/`, queued offline). No AI. |
+| Exam | The first Exam runs the **level test**. Afterwards `GET exam/recommendations/` returns the stored three-choice offer or the active/unseen Exam → `POST attempts/` (`mode=exam`) → write, upload → `submit/` (needs AI consent) creates a `GradingJob` with a frozen consent receipt → the worker makes **one** OpenRouter request and applies the rating in the same transaction → the app polls `result/` → once the result is on screen the app posts `result-viewed/`, and only then is the Exam in History. |
+| Daily Training | Planned on the device per day: a Memory run set and a Rhythm puzzle set from questions no stage uses, then two Practice questions (section 3.12). |
+| Minigames stairs | 30 stages with fixed questions from `drill-stage-sets-4`, installed in the app (`installed-minigames-v2.json`) and also served as `drill-stage-sets-v4.json`. Memory run 4 questions, Rhythm puzzle 5, Echo Dragon 10 with three shared hearts. Progress stays on the device. |
+| Memory run / Rhythm puzzle | Stage questions come from the installed pack; Daily sets from served catalogs (`memory-run-v3.json`, `rhythm-puzzle-v4.json`, melody XML) via `content/manifest/` + `content/assets/{sha256}/`. With telemetry consent, plays go to `POST drills/plays/` (Memory run) or `POST drills/rhythm/plays/` (regraded by the server); otherwise they stay on the device. |
+| Echo Dragon | Interval stages (`echo-interval-stages-2`) are generated on the device; finished stages go to `POST drills/plays/` with telemetry consent. |
+| History | `GET me/activity/?month=`: completed Practice, acknowledged Exams, counts and rating. |
+| Support and policies | `POST support/messages/` works with or without login; staff read messages in Django admin. `/legal/privacy/`, `/legal/privacy-v2/` and `/legal/terms/` are public pages; the app bundles text copies. |
 
 ### 2.2 Major components
 
+The client splits into SwiftUI views, observable models, services and the pure `SolfegeCore` package; the server is one Django app (`solfege`) plus the worker.
+
 | Component | Location | Responsibility |
 | --- | --- | --- |
-| Views | `frontend/IPadApp/IPadApp/Views/`, `ContentView.swift` | SwiftUI screens. `ContentView` picks onboarding, the consent sheet or the main interface and switches on `AppModel.Screen`. New in v0.5: `LevelTestView`, `ServiceConsentViews` (sign-up checklist, re-consent sheet, policy documents), `SupportMessageView`, the AI sharing consent sheet in `AccountViews`, `TutorialOverlay`/`TutorialDemoScreen` (first-run overlays) and the shared `BackNavigationButton`. No business logic. |
-| `AppModel` | `Services/AppModel.swift` | Observable state for accounts, connection, questions, the current session, Exam offer, Practice resume slot, self-assessment, navigation and busy/error state. Orchestrates attempts, recovery, polling, asset preparation and foreground/background handling. |
-| `AppModel+DailyTraining` | `Services/AppModel+DailyTraining.swift` | Daily plan state (`DailyTrainingState`), stored in `UserDefaults` per server and user; start, complete, advance and exit items; minigame sets and the streak. |
-| `AppModel+Telemetry`, `Telemetry`, `HangDetector` | `Services/AppModel+Telemetry.swift`, `Services/Telemetry.swift` | **New.** Screen, exit and game events, Crashlytics, `app_hang` (main thread blocked ≥ 2 s) and Performance traces. Switched on only while the signed-in account's `telemetry_enabled` is true; Info.plist starts every Firebase collector off. |
-| `ClientStats`, `ActiveStopwatch` | `Core/TelemetrySupport.swift` | **New.** Per-attempt counts (pauses, skipped waits, tutorial, background, active writing time, strokes added/removed) sent once with `submit/`. No handwriting, coordinates or text. |
-| `MinigameUploads` | `Services/MinigameUploads.swift` | **New.** Per-account outbox (`minigame-outbox-v1.json`) for Memory run and Echo Dragon plays; sent in order to `drills/plays/`, dropped when the account declines telemetry. |
-| `LevelTestState`, `LevelTestPhase` | `Core/LevelTest.swift` | **New.** Server-owned level test progress and the screen it maps to; `not_applicable` for the demo and older servers. |
-| `SignupConsentState`, `ConsentRequirements`, `AccountConsents` | `Core/SignupConsent.swift` | **New.** Sign-up checklist (age + server items, nothing pre-checked) and the account's current choices. |
-| `ServiceInformation` | `Services/ServiceInformation.swift` | **New.** Operator, contact, effective date and policy URLs from `service-information.json` (kept equal to the server copy). |
-| `ExamAPI` + `HTTPExamAPI` | `Core/ExamAPI.swift` | Typed REST client: JSON (snake_case), Idempotency-Key, retry with `Retry-After`, no redirects, size limits, content manifest validation. Response bodies are read off the main actor (`collect`), and the Practice list uses 200 questions per page. A protocol extension gives every newer endpoint a default (`unsupported` or `not_applicable`) so older servers and the demo keep working. |
-| `AuthenticationState`, `SignupRules` | `Core/AuthenticationState.swift` | A generation guard for each authentication operation, plus pure validation rules for sign-up fields. |
-| `DemoExamAPI` | `Services/DemoExamAPI.swift` | Same protocol with a persistent local mock: bundled full bank (simulator/test builds) or the small sample pack (device builds), a local rating ledger, pools and the server's 409 rules. Exam results are always marked as examples. |
-| `TrainingContentProvider`, `ImmutableContentCache`, `DemoContent` | `Services/TrainingContentProvider.swift`, `Core/ContentDelivery.swift` | Mini-game content through the server manifest, hash-checked, cached in a bounded LRU cache; demo content selection. |
-| `InstalledMinigames` | `Services/InstalledMinigames.swift` | **New.** Reads the fixed Minigames course installed in the app (`installed-minigames-v1.json` index; every file checked by size and SHA-256). |
-| `MusicXMLParser`, `MXLContainer`, `MIDIFile` | `Core/MusicScore.swift` | Safe in-memory MXL unzip, restricted MusicXML parser (`sori-parser-7`), segment slicing, MIDI generation. |
-| `PianoPlayback` / `PianoAudioGraph` / `PianoSequenceTransport` | `Services/ScorePlaybackEngine.swift`, `PianoAudioGraph.swift`, `PianoSequenceTransport.swift` | Runs the playback plan: pause and resume from the same position, segment jump, skip to the next segment; persists a cursor; recovers from audio interruptions. `PianoSequenceTransport` keeps one sequence per prepared graph and edits stopped tracks instead of rebuilding (section 3.8). |
-| `MenuKeySound` | `Services/MenuKeySound.swift` | **New.** Sounds of the four home keys (F4-B4) and the stair keys in the selected voice, from buffers rendered once; its own engine, never shared with question, review or game audio. Can be turned off in Settings. |
-| `PracticeReviewPlayback`, `PracticeReview*` | `Services/PracticeReviewPlayback.swift`, `Core/PracticeReview.swift` | Measure and range playback on the Practice result screen. |
-| `DrawingController`, `AnswerExporter` | `Services/AnswerCanvas.swift` | PencilKit canvas (Pencil only unless "손가락으로 쓰기" is on; the choice is kept per iPad in `sori.fingerDrawing`, uncommitted in the build), tools, undo/redo availability, freeze, PNG export (2660 × 1692), template validation. |
-| `MelodyRunModel`, `MemoryRunSession`, `MemoryRunStore` | `Services/`, `Core/` | Memory run state, set planning with recency, audio and device records. |
-| `RhythmPuzzleModel`, `RhythmPuzzle`, `RhythmEngraving`, `RhythmPuzzleStore` | `Services/`, `Core/` | Rhythm puzzle state, placement and grading logic, MuseScore-derived glyphs, device journal and server sync. |
-| `EchoIntervalStageModel`, `EchoIntervalStage`, `EchoDragonAudio` | `Services/`, `Core/EchoIntervalStage.swift` | Echo Dragon interval stages (10 questions, 3 shared hearts). The older 72-level `EchoDragonModel` remains in the code but is not reachable. |
-| `DrillStairsModel`, `DrillStairsStore`, `DrillStageSession`, `DrillStageCourse`, `DrillStairs` | `Services/DrillStairsModel.swift`, `Services/DrillStageSession.swift`, `Core/DrillStageSets.swift`, `Core/DrillStairs.swift` | The 30-stage staircase: layout, stage-to-game mapping, the validated fixed question course and progress. |
-| `DailyPlanner`, `DailyMinigamePool`, `DailyStreak` | `Core/DailyTraining.swift`, `Core/DrillStageSets.swift` | Pure, seeded daily plan; minigame pool without stair questions; streak of finished days (last 400 days). |
-| `MiniTutorialSession`, `TutorialProgress` | `Services/`, `Core/` | **New.** First-run overlay tutorials per account for the three minigames and the writing screen; demo input never changes real answers, lives or progress. |
-| `QuestionFilter`, `PracticeLevel`, `PracticeQuestionList`, `LearningMode` | `Core/` | Nine levels, grouped key selection, meter filter, sorting, completed toggle, paging. |
-| `ExamRatingModel` and related types | `Core/ExamRating.swift` | Exam offer and rating types. The rating formula here is a copy used only by the demo; the server is authoritative. |
-| `StaffSignatureLayout`, `MemoryPhraseLayout` | `Core/` | Engraving of the clef, key and meter on intro screens; whole-phrase layout for Memory run. |
-| `InstrumentVoice` + `instruments.json` | `Core/InstrumentVoice.swift`, `Resources/` | The four selectable voices; the choice is stored in `UserDefaults`. |
-| `LocalStore`, `TokenVault` | `Services/LocalStore.swift` | Per-server, per-user folders for session JSON, drawing, frozen PNG and attempt assets; Exam offer, Practice resume slot and `pending-discards.json` (Practice discards not yet confirmed by the server). Token in the Keychain. |
-| `ExamResultView`, `FeedbackRatingView`, `ExamFeedback`, `FeedbackRating` | `Views/`, `Core/` | Exam result with error marks on the correct score, measure playback, score and rating card, short coaching text and the optional beta survey. |
-| `NetworkStatus` | `Services/NetworkStatus.swift` | Reachability, because `connected` only means that a login succeeded. |
-| `solfege` Django app | `backend/solfege/` | Models, views, auth, consents, error envelope, idempotency, playback policy, grading, difficulty, pools, rating, level test, content delivery, features, drills, telemetry records, support, retention, management commands. |
-| Grading worker | `solfege/management/commands/run_grading_worker.py` | Long-running loop that claims queued jobs and executes them; periodically purges stale login throttles, support messages older than 90 days and expired beta accounts. |
-| Deployment | `compose.prod.yaml`, `deploy/` | **New.** nginx in front of the API on team server A (`deploy/nginx/sori.conf`), production `.env` template, `backup.sh`, `monitor.sh` (cron alerts to a team webhook) and the operations guide `deploy/README.md`. |
-| Content | `backend/content/` | Catalogs, `practice-bank-catalog.json`, versioned MXL per question, staff templates, `sheet-revisions*.json`, `practice-difficulty.json`, `question-pools.json`, `client-content-manifest.json`, `drills/`, `playback-settings.json`, original source XML, `engraving/`. |
-| Tooling | `scripts/` | Question import and bank building, difficulty, pools, sheet revisions (`sheet-v5/` renderer), content delivery and bundle policy, reference-image rendering, game data builds, sound-bank downloads, IPA packaging, content checks, `archive_testflight.py` (signed Release archive and export, no upload) and `check_beta_release.py` (policy copies, privacy manifest, bundle contents). |
+| Views | `frontend/IPadApp/IPadApp/Views/`, `ContentView.swift` | SwiftUI screens; `ContentView` picks onboarding, consent sheet or main interface from `AppModel.Screen`. Includes `LevelTestView`, `ServiceConsentViews`, `SupportMessageView`, the AI consent sheet, `TutorialOverlay` and `BackNavigationButton`. No business logic. |
+| `AppModel` | `Services/AppModel.swift` | State for accounts, connection, questions, session, Exam offer, resume slot, self-assessment and navigation; orchestrates attempts, recovery, polling and asset preparation. |
+| `AppModel+DailyTraining` | `Services/AppModel+DailyTraining.swift` | Daily plan (`DailyTrainingState`) per server and user, minigame sets and streak. |
+| `AppModel+Telemetry`, `Telemetry`, `HangDetector` | `Services/` | Screen, exit and game events, Crashlytics, `app_hang` (main thread blocked ≥ 2 s) and Performance traces, only while the account's `telemetry_enabled` is true. |
+| `ClientStats` | `Core/TelemetrySupport.swift` | Per-attempt counts sent once with `submit/`; no handwriting or text. |
+| `MinigameUploads` | `Services/MinigameUploads.swift` | Per-account outbox (`minigame-outbox-v1.json`) for Memory run and Echo Dragon plays. |
+| `LevelTestState`, `SignupConsentState`, `AccountConsents`, `ServiceInformation` | `Core/`, `Services/` | Level test phase; sign-up checklist (nothing pre-checked); account choices; operator and policy URLs from `service-information.json` (equal to the server copy). |
+| `ExamAPI` + `HTTPExamAPI` | `Core/ExamAPI.swift` | Typed REST client: snake_case JSON, Idempotency-Key, retries with `Retry-After`, no redirects, size limits, manifest validation, TLS recovery (section 3.14). Bodies are read off the main actor. Newer endpoints have protocol defaults for older servers. |
+| `DemoExamAPI` | `Services/DemoExamAPI.swift` | Same protocol, local mock: full bank (simulator/test) or sample pack (device), local rating, pools and 409 rules. |
+| `TrainingContentProvider`, `ImmutableContentCache` | `Services/`, `Core/ContentDelivery.swift` | Manifest-based, hash-checked content in a bounded LRU cache. |
+| `InstalledMinigames` | `Services/InstalledMinigames.swift` | Reads the installed course (`installed-minigames-v2.json`, else v1); checks every file's size and SHA-256. |
+| `MusicXMLParser`, `MXLContainer`, `MIDIFile` | `Core/MusicScore.swift` | Safe MXL unzip, restricted parser (`sori-parser-7`), segment slicing, MIDI. |
+| `PianoPlayback`, `PianoAudioGraph`, `PianoSequenceTransport` | `Services/` | Playback plan with pause/resume, segment jump and forward; cursor persistence; interruption recovery (section 3.8). |
+| `MenuKeySound` | `Services/MenuKeySound.swift` | Home and stair key sounds: a synthesized wooden voice in a short Reverb2 room, on its own engine. Can be turned off. |
+| `PracticeReviewPlayback` | `Services/`, `Core/PracticeReview.swift` | Measure and range playback on result screens. |
+| `DrawingController`, `AnswerExporter` | `Services/AnswerCanvas.swift` | PencilKit canvas (Pencil only unless "손가락으로 쓰기" is on, stored per iPad in `sori.fingerDrawing`), undo/redo state, freeze, PNG export (2660 × 1692). |
+| Game models | `Services/`, `Core/` | `MelodyRunModel`, `RhythmPuzzleModel`, `EchoIntervalStageModel`, `DrillStairsModel`, `DrillStageCourse`, `DailyPlanner`, `DailyMinigamePool`, `DailyStreak`, `MiniTutorialSession`. The old 72-level `EchoDragonModel` is unreachable. |
+| `QuestionFilter`, `ExamRatingModel` | `Core/` | Level, key and meter filters; offer types (rating formula copied for the demo only). |
+| `LocalStore`, `TokenVault`, `NetworkStatus` | `Services/` | Per-server, per-user files (session, drawing, frozen PNG, offer, resume slot, `pending-discards.json`); Keychain token; real reachability. |
+| `solfege` Django app | `backend/solfege/` | Models, views, auth, consents, idempotency, grading, difficulty, pools, rating, level test, content delivery, drills, telemetry records, support, retention, commands (section 3.2). |
+| Grading worker | `management/commands/run_grading_worker.py` | Claims and runs queued jobs; purges stale throttles, 90-day-old support messages and expired beta accounts. |
+| Deployment | `compose.prod.yaml`, `deploy/` | nginx config, `.env` template, backup and monitor scripts, operations guide. |
+| Content | `backend/content/` | Catalogs, versioned MXL, templates, sheet revisions, `practice-difficulty.json`, `question-pools.json`, `client-content-manifest.json`, `drills/`, `engraving/`. |
+| Tooling | `scripts/` | Bank, difficulty, pool and content builds; `package-ipad.py` (standard and local-server Debug IPAs); `archive_testflight.py`; `check_beta_release.py`; `prepare_swift_packages.py` (section 3.13). |
 
 ### 2.3 Architectural decisions and rationale
 
+Each row states the decision, the alternatives and the reason in one line.
+
 | Decision | Alternatives considered | Rationale |
 | --- | --- | --- |
-| **Native iPad (SwiftUI + PencilKit).** | Android tablet + stylus; web app. | PencilKit gives low-latency ink and an exportable drawing model. Handwriting is the core interaction (US-12). |
-| **Client-server with grading on the server.** | On-device recognition; calling the AI directly from the app. | The AI key must never be on the device (NFR-07). Server-side jobs survive app closure (NFR-05) and give one place to log prompts, models and costs. |
-| **REST + polling** for results. | WebSocket or server-sent events. | The result is a single state change after a long wait. Polling every 2 s is simple, works through LAN/NAT, and lets the learner leave and come back. The server sends `poll_after_ms`, so the interval can change without an app update. |
-| **Database-backed job queue + separate worker process.** | Celery/Redis; running the call inside the HTTP request. | PostgreSQL is already required. `SELECT … FOR UPDATE SKIP LOCKED` plus a lease gives safe claiming and crash recovery without another service. |
-| **AI call in an isolated child process** (`python -m solfege.provider`). | Calling `urllib` in the worker thread. | A hard OS-level timeout (240 s) can kill a hung request. The API key is passed over stdin, never in arguments or logs. |
-| **PostgreSQL**, not SQLite. | SQLite for simplicity. | Idempotency needs advisory locks, job claiming needs `SKIP LOCKED`, and case-insensitive username uniqueness relies on database rules. Migrations use PostgreSQL-specific SQL. |
-| **Audio synthesized on the device from MusicXML.** | Streaming recorded audio per segment. | One small score file covers every segment and tempo. Playback starts without buffering and segment boundaries are exact (NFR-02). |
-| **Answer = PNG image of the handwriting.** | Structured note entry producing MusicXML. | Matches the paper exam and removes a complex editor. The AI returns `recognized_musicxml`, so structured comparison stays possible. |
-| **Two grading paths: self-assessment in Practice, AI in Exam.** | AI for everything. | Practice gives immediate review with no AI cost. Self-reported marks and AI results have different reliability, so they are stored in separate records and never merged. |
-| **Rating-based three-choice Exam offer on the server** (`exam/recommendations/`). | Random question; learner picks any question; rating on the device. | The learner keeps some control (challenge, matched, easy) while the server keeps the pool hidden and the rating tamper-proof. The offer is persisted, so leaving and returning cannot be used to reroll questions. |
-| **Frozen Practice/Exam split by score families.** | One shared pool; splitting at random. | Exam questions must be unseen. Exact transpositions are kept in the same pool so that a Practice question cannot reveal an Exam question. Stratifying by difficulty gives both pools every level. Membership never moves, so later content cannot leak Exam questions into Practice. |
-| **Rating applied in the grading transaction.** | A separate job or client call after the result. | Exactly one rating change per graded Exam, even with retries, worker crashes or repeated result polling (NFR-05). |
-| **Versioned difficulty score with fixed level cutoffs.** | Hand-assigned levels; levels from the source collection. | One number orders 1,937 questions from four sources. The version and cutoffs are pinned in `practice-difficulty.json` and checked against the code, and attempts keep the difficulty they were rated with. |
-| **Drills graded exactly, without AI.** | Reusing the AI grader. | Rhythm, pitch and interval answers are structured, so exact grading is instant, free and repeatable. The server regrades Rhythm puzzle plays instead of trusting the client. |
-| **Online content for device builds, bounded cache, small bundled sample.** | Bundling the full bank in the app. | The bank (1,974 questions, about 8,000 resource files) made the installation package large and required an app update for every content change. Content is versioned and hash-verified, so the cache can be shared and evicted safely (NFR-14). Simulator/test builds keep the full bank so that tests run offline. |
-| **Daily Training planned on the device.** | A server-side daily plan. | The plan only needs the question list, the learner's history and the served minigame catalogs, which the app already has; a seeded plan is stable for the day without a new API. The cost is that the plan and the streak are not shared between devices. |
-| **Daily minigames never reuse stair questions.** | Reusing the stage questions. | The stairs are a fixed course the learner can replay; using the same questions in Daily Training would let one memorized answer serve twice. The pool is derived from the same hash-checked `drill-stage-sets-v3.json`, so no new content is published, and a missing pool stops the set instead of falling back to stair questions. |
-| **Username and password; no email.** | Email sign-up; third-party login. | No email service is needed and less personal data is collected. The cost is that passwords cannot be recovered, so the app warns about it during sign-up. |
-| **Reuse DRF tokens: one token per user, no expiry.** | Per-device sessions, refresh tokens. | Simple for the current deployment-test scope. The cost is that logging out on one device logs out every device. |
-| **Immutable question versions, published as new versions.** | Editing questions in place. | A new staff layout (v5, v6) or tempo can ship as a new version while earlier attempts keep their exact snapshot. |
-| **Pre-rendered correct-score images** (MuseScore Studio 4.6.3), linked by the main MXL's SHA-256. | Rendering on the device or per request. | Engraving quality the app's renderer cannot match. Rendering stays out of the request and AI path. |
-| **Third-party sounds:** YDP Grand Piano and GeneralUser GS. | The team's synthesized piano; commercial samples. | More realistic timbre under licences that allow bundling. Files are downloaded at build time from pinned sources and hash-checked, so Git stays small. |
-| **Notation rules as versioned prompt text** stored with each job. | Hard-coded rules; no notation feedback. | Musicians can review the rules, and they version independently. Notation advice is separate from the score. |
-| **Docker Compose deployment** (db, api, worker) with gunicorn; **nginx** on team server A for production. | Manual installation; Django `runserver`; exposing gunicorn directly. | The same environment runs on team machines and on the server. `boot.py` runs migrations, seeds the questions and starts gunicorn. In production `compose.prod.yaml` adds nginx, which forwards only `/api/`, `/assets/` and the three `/legal/` pages and answers 404 for everything else, including `/admin/` (reachable only through an SSH tunnel). The school proxy terminates HTTPS and cuts requests after 120 s, which is harmless because grading never runs inside a request. |
-| **One AI request per grading job** (`ai-melodic-v4`, prompt `exam-single-v4-coach-b3-1`). | Separate grading and coaching requests (v3). | One request halves the paid calls and the waiting time and keeps recognition, error locations and the short coaching on the same reading of the image. A coaching part that fails validation is replaced by a short fallback; only an invalid score fails the job. |
-| **Explicit Exam result acknowledgement** (`result-viewed/`). | Treating the first completed poll as "seen". | Polling and background loads happen without the learner looking. An Exam stays "in progress" until its result has actually been on screen, so the learner is always brought back to an unseen result before a new offer, and History shows only seen results. The rating is still applied once, at grading time. |
-| **Explicit Practice discard** (`DELETE attempts/{id}/`). | Keeping every unfinished Practice; a resume list. | Beta feedback asked that leaving a Practice means leaving it. Only an explicit exit confirms the discard; backgrounding or a crash reopens the Practice on the next launch. Offline discards are queued so a deleted attempt is never reopened. Exams and completed Practice cannot be discarded. |
-| **Per-account consents with versioned receipts.** | A single consent flag; consent implied by login. | Required terms/privacy, optional telemetry and AI answer sharing are separate decisions with separate versions. Every choice, including a refusal, is a new `AccountConsent` row; each grading job freezes the AI consent it was created under, and the worker checks it again before sending anything (`AI_ENFORCE_CONSENT`). |
-| **Telemetry off by default, switched by the account.** | Firebase default collection; a device-level switch. | The privacy policy and Apple's rules require opt-in. Info.plist starts Analytics, Crashlytics and Performance off; `Telemetry.allowed` follows the signed-in account's `telemetry_enabled`, nothing is queued while it is off, and reports carry no account IDs, answers or free text. The same flag gates `client_stats` and minigame play uploads on the server. |
-| **AI grading kill switch** (`AI_GRADING_ENABLED`). | Stopping the worker; taking the server down. | Lets the team stop paid or failing AI calls in one setting while Practice, mini-games and Daily Training keep working. New Exams get 409 `EXAM_PAUSED` before the learner starts writing; submitted answers wait in `queued` instead of failing. |
-| **Fixed Minigames course installed in the app.** | Fetching stage questions online only. | The stairs are small (about 1.04 MiB: 40 Memory excerpts from 29 source XMLs, 50 Rhythm rounds and 106 notation tiles) and are the first thing a new learner plays, so they work offline and start without a download. Practice, Exam and Daily Training keep their server paths (`AGENTS.md`). |
+| **Native iPad (SwiftUI + PencilKit).** | Android tablet; web app. | Low-latency ink with an exportable drawing model; handwriting is the core interaction (US-12). |
+| **Client-server, grading on the server.** | On-device recognition; AI called from the app. | The AI key stays off the device (NFR-07), and jobs survive app closure (NFR-05). |
+| **REST + polling** for results. | WebSocket, SSE. | One state change after a long wait; 2 s polling (`poll_after_ms`) works through NAT and lets the learner leave. |
+| **Database job queue + separate worker.** | Celery/Redis; AI inside the request. | PostgreSQL `SKIP LOCKED` plus a lease gives safe claiming without another service. |
+| **AI call in an isolated child process.** | `urllib` in the worker thread. | A hard 240 s OS timeout can kill a hung call; the key goes over stdin, never into arguments or logs. |
+| **PostgreSQL.** | SQLite. | Advisory locks and `SKIP LOCKED` are required. |
+| **Audio synthesized on the device from MusicXML.** | Streamed recordings. | One small file covers every segment and tempo, with exact boundaries (NFR-02). |
+| **Answer = PNG of the handwriting.** | Structured note entry. | Matches the paper exam; the AI still returns `recognized_musicxml`. |
+| **Self-assessment in Practice, AI in Exam.** | AI everywhere. | Immediate, free Practice review; the two kinds of evidence are stored apart. |
+| **Server-side three-choice Exam offer.** | Random question; free choice; rating on the device. | The learner keeps some choice while the pool stays hidden and the rating tamper-proof; the stored offer cannot be rerolled. |
+| **Frozen Practice/Exam split by score families.** | Shared pool; random split. | Exam questions stay unseen, transpositions cannot leak, and both pools cover every level. |
+| **Rating applied in the grading transaction.** | Separate job or client call. | Exactly one rating change per Exam despite retries or crashes (NFR-05). |
+| **Versioned difficulty score with fixed cutoffs.** | Hand-assigned levels; source collection. | One pinned number orders 1,937 questions from four sources (section 3.11). |
+| **Drills graded exactly, without AI.** | AI grader. | Structured answers allow instant, free, repeatable grading; the server regrades Rhythm plays. |
+| **Online content, bounded cache, small bundled sample.** | Full bank in the app. | Smaller install and no app update per content change; hashes make eviction safe (NFR-14). |
+| **Daily Training planned on the device.** | Server-side plan. | No new API; the cost is no cross-device plan or streak. |
+| **Daily minigames never reuse stage questions.** | Reusing them. | One memorized answer must not count twice; a missing pool stops the set rather than falling back. |
+| **Username and password, no email.** | Email; third-party login. | Less personal data and no mail service; passwords cannot be recovered (warned at sign-up). |
+| **One DRF token per user, no expiry.** | Per-device sessions. | Simple for the beta; logging out signs out every device. |
+| **Immutable question versions.** | Editing in place. | New layouts or tempos ship as versions; old attempts keep their snapshot. |
+| **Pre-rendered correct scores** (MuseScore 4.6.3). | Rendering at runtime. | Better engraving, outside the request path. |
+| **Third-party sound banks.** | Own synth; commercial samples. | Realistic timbre under bundling-friendly licences, fetched and hash-checked at build time. |
+| **Notation rules as versioned prompt text.** | Hard-coded; none. | Musicians can review them; notation advice never changes the score. |
+| **Docker Compose + gunicorn; nginx in production.** | Manual install; `runserver`. | Same stack everywhere; nginx hides `/admin/` (section 3.7). |
+| **One image-aware AI call per job** (`ai-melodic-v4`, `exam-single-v4-teacher-1`). | Separate grading and coaching calls (v3). | Half the paid calls and waiting, and coaching sees the same handwriting as recognition; an invalid coach falls back, only an invalid score fails the job. |
+| **Explicit Exam result acknowledgement** (`result-viewed/`). | First completed poll counts as seen. | Polls are not viewing; an unseen result always comes before a new offer. |
+| **Explicit Practice discard.** | Keep every unfinished Practice. | Beta testers expected "나가기" to leave; backgrounding or a crash still reopens it. |
+| **Per-account consents with versioned receipts.** | One flag; implied by login. | Terms, privacy, telemetry and AI sharing are separate, versioned decisions; each job freezes its AI consent. |
+| **Telemetry off by default, switched by the account.** | Firebase defaults; device switch. | Opt-in is required by the policy and Apple; the same flag gates server-side stats. |
+| **AI grading kill switch** (`AI_GRADING_ENABLED`). | Stopping the worker. | Stops paid or failing calls in one setting; answers wait in `queued`. |
+| **Fixed Minigames course installed in the app.** | Online only. | The first thing a new learner plays works offline (about 1.06 MiB); other content stays online (`AGENTS.md`). |
 
 ### 2.4 External libraries and services
 
-New in v0.5: the Firebase iOS SDK, nginx and the single-call prompt.
-
 | Side | Library / service | Version | Use |
 | --- | --- | --- | --- |
-| Server | Django | 5.2.18 | Web framework, ORM, migrations, admin |
-| Server | Django REST framework (+ `authtoken`) | 3.18.3 | API views, parsers/renderers, token model |
+| Server | Django | 5.2.18 | Web framework, ORM, admin |
+| Server | Django REST framework (+ `authtoken`) | 3.18.3 | API views, token model |
 | Server | gunicorn | 26.2.0 | WSGI server |
 | Server | psycopg[binary] | 3.3.6 | PostgreSQL driver |
 | Server | Pillow | 13.0.0 | PNG validation |
-| Server | python-dotenv | 1.2.4 | `backend/.env` configuration |
+| Server | python-dotenv | 1.2.4 | `.env` configuration |
 | Server | PostgreSQL | 17 (alpine image) | Database |
 | Server | Python | 3.14 (slim image) | Runtime |
-| Server | nginx (container) | - | Reverse proxy on team server A: path allow-list, 12 MB upload limit, 110 s timeout, forwarded headers |
-| External | OpenRouter chat completions API | - | Vision LLM grading with coaching in the same request. Default model `openai/gpt-6.1-sol`, reasoning effort `medium`, prompt `exam-single-v4-coach-b3-1` (`grading-prompt-v4.txt` + `notation-rules-v2.txt`), coaching version `exam-coach-unified-b3-1`. Jobs queued before the change keep `sori-exam-feedback-4-refnotes-1` |
-| External | Firebase (Analytics, Crashlytics, Performance) via `firebase-ios-sdk` (Swift Package Manager, ≥ 13.2.0) | - | Crash reports, hangs, feature usage and response times, only with the account's telemetry consent. `GoogleService-Info.plist` is kept out of Git |
-| Build tool | MuseScore Studio (Leland font) | 4.6.3 | Offline rendering of correct scores, review images and rhythm pieces; not needed at runtime |
+| Server | nginx (container) | - | Reverse proxy: path allow-list, 12 MB uploads, 110 s timeout |
+| External | OpenRouter chat completions API | - | Vision LLM grading and coaching in one request. Default `openai/gpt-6.1-sol`, reasoning `medium`, prompt `exam-single-v4-teacher-1` (`grading-prompt-v5.txt` + `notation-rules-v2.txt`), coaching version `exam-coach-teacher-1` |
+| External | Firebase Analytics, Crashlytics, Performance (`firebase-ios-sdk` ≥ 13.2.0, SPM) | - | Only with telemetry consent. `GoogleService-Info.plist` stays out of Git |
+| Build tool | MuseScore Studio (Leland font) | 4.6.3 | Offline rendering of correct scores and rhythm pieces |
 | Client | SwiftUI, PencilKit, Combine, Network | iOS 17 SDK | UI, handwriting, undo state, reachability |
-| Client | AVFoundation, AudioToolbox | - | Audio engine, sampler, sequencer |
-| Client | FoundationXML, zlib, CryptoKit, Security | - | XML parsing, MXL inflate, SHA-256, Keychain |
-| Client asset | FreePats YDP Grand Piano | 2016-08-04 | Default grand piano in dictation and mini-games |
-| Client asset | GeneralUser GS | 2.0.3 | The other instrument voices; licence shown in settings |
-| Content | The Trained Ear (A. Mount), GTTM Database excerpts | CC BY-SA 4.0, CC BY-NC-SA 4.0 | Question and mini-game source melodies, with credits kept |
+| Client | AVFoundation, AudioToolbox | - | Engine, sampler, sequencer, Reverb2 |
+| Client | FoundationXML, zlib, CryptoKit, Security | - | XML, MXL inflate, SHA-256, Keychain |
+| Client asset | FreePats YDP Grand Piano | 2016-08-04 | Default piano |
+| Client asset | GeneralUser GS | 2.0.3 | Other voices |
+| Content | The Trained Ear (A. Mount), GTTM Database | CC BY-SA 4.0, CC BY-NC-SA 4.0 | Source melodies, credited |
 
-The Firebase SDK is the only third-party Swift package, and it is linked only into the app target. `SolfegeCore` (the `Core/` folder) is also built as a Swift package (`frontend/Package.swift`) without Firebase, so its logic and tests run without the app target. The sound banks and `GoogleService-Info.plist` are placed on each build Mac; `check_beta_release.py` refuses an archive without them (uncommitted check in the build).
+Firebase is the only third-party Swift package and is linked only into the app target; `SolfegeCore` (`frontend/Package.swift`) builds and tests without it. Sound banks and `GoogleService-Info.plist` are placed on each build Mac, and `check_beta_release.py` refuses an archive without them.
 
 ## 3. Design details
 
 ### 3.1 Client structure
 
-The client follows an **MVVM-style** structure. `AppModel` is the view model for accounts, dictation and Daily Training, and each mini-game has its own model. Views observe `@Published` state and call async methods. Protocol seams let implementations be swapped: `ExamAPI` (HTTP or demo), `ScorePlaybackEngine`, `ScoreRenderer`, `EchoIntervalPlaying` and `EchoDragonPlaying`.
+The client is **MVVM-style**: `AppModel` is the view model for accounts, dictation and Daily Training, and each mini-game has its own model. Protocol seams (`ExamAPI`, `ScorePlaybackEngine`, `ScoreRenderer`, `EchoIntervalPlaying`, `EchoDragonPlaying`) let tests swap implementations.
 
 ```mermaid
 classDiagram
@@ -306,6 +302,7 @@ classDiagram
   class PianoPlayback {
     +cursor: PlaybackCursor
     +skipWritingWait()
+    +advancePlayback()
     +jump(to)
   }
   class PianoSequenceTransport {
@@ -389,47 +386,42 @@ classDiagram
   DrillStairsModel ..> RhythmPuzzleModel
 ```
 
-Member names in the diagram are abbreviated; slashes join related methods. `AppModel.run(_:operation:)` serializes user actions. Only one operation runs at a time, and the busy overlay blocks repeated taps, so attempts cannot be created twice from double taps. `ExamAPI.recommendedQuestion()` is still part of the protocol for older servers, but `AppModel` no longer calls it; `updateGoal` was removed with the learning goal.
+Member names are abbreviated. `AppModel.run(_:operation:)` allows one user operation at a time behind a busy overlay, so double taps cannot create two attempts. `recommendedQuestion()` stays in the protocol for older servers but is unused.
 
-**Start-up.** After login, `activateUser` loads the local records, applies the account's consents to `Telemetry`, shows the home screen and only then loads the Practice library (8 pages of 200 instead of 31 of 50). A library failure shows an error but keeps the account signed in, and a Daily set opened in the meantime is completed with its Practice items when the list arrives. Pending Practice discards are sent in the background.
+**Start-up.** After login `activateUser` loads local records, shows the home screen, and then loads the account's consents and the Practice library (8 pages of 200) in parallel. Telemetry stays off until the consents arrive. Before this change the consents lookup held sign-in for up to about 50 s on a slow network. A library failure shows an error but keeps the account signed in.
 
 ### 3.2 Backend modules
+
+Function-based DRF views sit on small, single-purpose modules; other users' attempts return 404.
 
 | Module | Responsibility |
 | --- | --- |
 | `models.py` | Data model (section 3.3). |
-| `views.py` | Function-based DRF views for profile, questions, attempts, results, the Exam offer and the level test. Other users' attempts return 404. PNG validation with Pillow. `DELETE attempts/{id}/` is dispatched to `attempt_lifecycle`. |
-| `attempt_lifecycle.py` | **New (PR #31).** Practice discard (unfinished Practice only; `EXAM_CANNOT_BE_DISCARDED`, `PRACTICE_ALREADY_COMPLETED`), `result-viewed/` acknowledgement and `exam/progress/`. |
-| `level_test.py` | **New (PR #25).** Level test state in `ExamRatingState.level_test`, stage question choice, stage recording and the first rating. |
-| `ai_consent.py`, `account_consents.py` | **New.** AI answer sharing consent (`exam-ai-sharing-v1`) and service consents (terms, privacy, telemetry): requirements, sign-up validation, `me/consents/`, withdrawal clean-up. |
-| `activity.py` | **New.** Monthly history and weekly/monthly counts for `me/activity/` (Korean time, Monday weeks). |
-| `support.py` | **New.** Support messages (anonymous or signed in, rate-limited, idempotent) and the 90-day purge. |
-| `public_policy.py`, `retention.py` | **New.** Login-free policy pages (`/legal/…`, served only when `policies_ready`); beta account expiry 90 days after the beta (staff and later accounts excluded). |
-| `client_stats.py`, `minigame_records.py`, `minigame_views.py` | **New (PR #34).** Validation of `client_stats`; Memory run and Echo Dragon plays recomputed on the server and stored in `MinigamePlay`. |
-| `learning_report.py` | **New (PR #34).** Aggregate weekly CSV reports without names or IDs; cells with fewer than three learners stay empty. |
-| `auth_views.py` | Login, sign-up (now with `age_over_14` and `consents`), username check and logout, with PostgreSQL-backed rolling limits (`LoginThrottle`). |
-| `accounts.py` | Permanent account deletion, shared by the API and `delete_practice_user`. |
-| `authentication.py`, `client_ip.py` | Bearer auth; client IP for limits, trusting forwarding headers only from `TRUSTED_PROXIES`. |
-| `password_validation.py` | `LetterAndDigitPasswordValidator`. Together with Django's `MinimumLengthValidator` it forms the whole password policy. |
-| `difficulty.py`, `practice_bank.py` | **New.** Difficulty score `practice-difficulty-2` and level cutoffs; annotating questions with the pinned score at their tempo and hiding questions without a record. |
-| `question_pools.py` | **New.** Loads the frozen Practice/Exam split (`question-pools-1`). |
-| `rating.py`, `exam_rating.py` | **New.** Rating model `exam-rating-1`, three-choice offer, Exam reservation checks, rating application. |
-| `recommendation.py` | Current Practice versions; `questions/recommended/` now returns the matched choice of the offer (kept for older clients). |
-| `content_delivery.py` | **New.** Content manifest and hash-addressed asset view. |
-| `coaching.py`, `reference_marks.py` | Coaching context from at most eight earlier completed Exams (counts of AI error types only since PR #31) and validation of the coach text returned in the single grading call (`attach_single_call_coach`); mapping of AI annotations to verified marks on the reference image (`engraving/exam-note-map-v1.json`, 387 Exam references, 3,096 measures). |
-| `feedback_ratings.py` | **New (PR #22).** Optional beta survey on AI feedback, switched by `AI_FEEDBACK_RATINGS_ENABLED`. |
-| `self_assessment.py` | Pure validation for self-reported marks. |
-| `exam_observations.py` | Keeps AI error evidence per annotation without treating it as a confirmed diagnosis. |
-| `features/` | Feature v1: `musicxml.py` (bounded reader), `analysis.py` (facts and evidence), `storage.py` (never overwrites an earlier analysis), `registration.py` (pins a snapshot before an activity starts). |
-| `rhythm.py`, `rhythm_records.py`, `rhythm_views.py` | Rhythm puzzle: exact sounding-time grading, bounded client records regraded on the server (including the new `skipped` outcome), and the plays endpoint. |
-| `idempotency.py` | `run_idempotent`: advisory lock per (user, method, path, key), replay of the stored response. |
-| `playback.py`, `catalogs.py` | Tempo policy and playback plan v4; catalog loading that keeps existing versions intact (now including the practice bank and sheet revisions v5 and v6). |
-| `assessment.py`, `grading.py`, `provider.py`, `engraving.py` | Result validation (per grading version), job execution and `finish_job` with the rating write, AI call, reference image lookup. |
-| `errors.py`, `exception_filters.py` | Uniform error envelope and `X-Request-ID`; credentials kept out of exception reports; immutable content may be cached. |
-| `renderers.py`, `presentation.py` | Binary renderers and JSON shaping. |
-| `management/commands/` | `seed_questions`, `create_practice_user`, `delete_practice_user`, `issue_dev_token`, `run_grading_worker`, `analyze_question_features`, `export_rhythm_calibration`, `export_feedback_ratings`, and new: `purge_beta_data`, `learning_report`, `grading_review` (sample 10 graded answers for human review and score the review sheet), `check_alerts` (backlog, stuck jobs, failure rate, kill switch; used by `deploy/monitor.sh`). |
+| `views.py` | Profile, questions, attempts, results, Exam offer, level test; PNG validation. |
+| `attempt_lifecycle.py` | Practice discard, `result-viewed/`, `exam/progress/` (PR #31). |
+| `level_test.py` | Level test state, stage questions and first rating (PR #25). |
+| `ai_consent.py`, `account_consents.py` | AI sharing consent (`exam-ai-sharing-v1`) and service consents, including withdrawal clean-up. |
+| `activity.py`, `support.py` | `me/activity/`; support messages and the 90-day purge. |
+| `public_policy.py`, `retention.py` | Login-free policy pages; beta account expiry. |
+| `client_stats.py`, `minigame_records.py`, `minigame_views.py` | `client_stats` validation; Memory run and Echo Dragon plays recomputed on the server (PR #34). |
+| `learning_report.py` | Weekly CSV reports without names or IDs; cells under three learners stay empty. |
+| `auth_views.py`, `accounts.py`, `authentication.py`, `client_ip.py`, `password_validation.py` | Authentication, limits, account deletion, proxy-aware client IP, password rule (section 3.7). |
+| `difficulty.py`, `practice_bank.py`, `question_pools.py` | `practice-difficulty-2`, level cutoffs, `question-pools-1`. |
+| `rating.py`, `exam_rating.py`, `recommendation.py` | `exam-rating-1`, three-choice offer, reservation checks; `questions/recommended/` for older clients. |
+| `content_delivery.py` | Manifest and hash-addressed assets. |
+| `coaching.py`, `reference_marks.py` | Frozen coaching history from at most eight of the learner's own earlier Exams and validation of `feedback.coach` (`exam-coach-teacher-1`, section 3.9); AI annotations mapped to marks on the reference image (`exam-note-map-v1.json`, 387 references, 3,096 measures). |
+| `feedback_ratings.py`, `self_assessment.py`, `exam_observations.py` | Beta survey (`AI_FEEDBACK_RATINGS_ENABLED`); self-mark validation; AI error evidence kept as observation, not diagnosis. |
+| `features/` | Feature v1 (section 3.10). |
+| `rhythm.py`, `rhythm_records.py`, `rhythm_views.py` | Exact Rhythm grading and server regrading (catalogs up to `rhythm-puzzle-installed-v2`). |
+| `idempotency.py` | `run_idempotent`: advisory lock per (user, method, path, key), stored response replay. |
+| `playback.py`, `catalogs.py` | Tempo policy, playback plan v4, catalog loading that never rewrites a version. |
+| `assessment.py`, `grading.py`, `provider.py`, `engraving.py` | Result validation per grading version, job execution and `finish_job`, AI call, reference images. |
+| `errors.py`, `renderers.py`, `presentation.py` | Error envelope with `X-Request-ID`, renderers, JSON shaping. |
+| `management/commands/` | `seed_questions`, `create_practice_user`, `delete_practice_user`, `issue_dev_token`, `run_grading_worker`, `analyze_question_features`, `export_rhythm_calibration`, `export_feedback_ratings`, `purge_beta_data`, `learning_report`, `grading_review` (sample 10 graded answers for human review), `check_alerts` (used by `deploy/monitor.sh`). |
 
 ### 3.3 Data model
+
+Every learning record is tied to an immutable question version and a frozen snapshot, and evidence of different reliability lives in separate tables. Migrations end at 0015.
 
 ```mermaid
 erDiagram
@@ -638,24 +630,20 @@ erDiagram
   }
 ```
 
-`GRADINGJOB` also stores `reasoning_effort`, `timeout_seconds` and `max_output_tokens` (unchanged since v0.3, omitted from the diagram).
+`GRADINGJOB` also stores `reasoning_effort`, `timeout_seconds` and `max_output_tokens`.
 
-Design notes:
-- **Snapshots.** `Attempt.question_snapshot`, `playback_plan`, `feature_analysis` and, for rated Exams, `exam_rating_snapshot` (`model_version`, `pool_version`, `difficulty_version`, `difficulty_score`) are fixed for each attempt, so later changes to a question, tempo policy, extraction rule or difficulty never affect it. `QuestionVersion` rows and their files are immutable.
-- **Separate evidence.** Self-reported marks (`SelfAssessmentRevision`), AI results (`GradingJob`), exact drill results (`RhythmPlay`) and rating changes (`ExamRatingChange`) have different reliability and are stored apart. Statistics must use the last revision of a completed self-assessment and `attempt.current_job` for AI results.
-- **Consents.** `AccountConsent` is append-only: every choice, refusal or withdrawal adds a row, and the latest row per kind is current. Existing accounts are never assumed to have consented. The AI sharing consent lives on `UserProfile` and is copied into each job's `consent_snapshot` (user, version, time) when the job is created. Withdrawing telemetry deletes the account's `RhythmPlay` and `MinigamePlay` rows and their idempotency receipts and clears `client_stats`.
-- **Acknowledgement.** `exam_result_viewed_at` is set once by `result-viewed/` for the attempt's current completed job. Migration 0014 marked every earlier completed Exam as seen at its grading time, so no old result blocks a new Exam.
-- **Removed field.** `UserProfile.learning_goal` was dropped by migration 0011; the stored goals are deleted and cannot be restored.
-- **Beta survey.** `AIFeedbackRating` is one row per completed grading job. It freezes the feedback it rates and never affects scores, the rating or prompts.
-- **Rating.** `ExamRatingState` holds the current rating, the number of rated Exams and the persisted offer. `ExamRatingChange` is one-to-one with the attempt, which makes the rating update idempotent and keeps every input of the update (expected score, `k`, versions).
-- **History rows.** Every self-assessment save adds a revision, and an `expected_revision` check prevents silent overwrites.
-- **Reproducibility.** Each `GradingJob` stores the exact prompt text, model, usage and raw provider response.
-- **Files.** Answer images live in the `answer_data` volume and are served only through the authenticated image view.
-- **Deletion.** `on_delete=PROTECT` keeps evidence from being removed by accident. `accounts.delete_account` deletes a user's own data explicitly, in an order that avoids deadlocks with login and submit; rating rows go with the user and attempts by `CASCADE`, as do consents, support messages and minigame plays. Question versions and feature analyses are not personal data and remain. Accounts of this beta are deleted automatically 90 days after the beta ends (2026-12-14 KST), except staff accounts and accounts created later.
+- **Snapshots and evidence.** Attempt snapshots and `QuestionVersion` files never change. Statistics use the last completed self-assessment revision and `attempt.current_job`.
+- **Consents.** `AccountConsent` is append-only; the latest row per kind is current, and no account is assumed to have consented. Each job copies the AI consent into `consent_snapshot`. Withdrawing telemetry deletes `RhythmPlay`/`MinigamePlay` rows and their receipts and clears `client_stats`.
+- **Acknowledgement.** `exam_result_viewed_at` is set once by `result-viewed/`. Migration 0014 marked older completed Exams as seen. Migration 0011 dropped `learning_goal` irreversibly.
+- **Rating.** `ExamRatingChange` is one-to-one with the attempt, which makes the update idempotent and keeps every input.
+- **Reproducibility.** Each job stores prompt text, model, usage and raw response.
+- **Deletion.** `PROTECT` guards evidence; `accounts.delete_account` deletes a user's data in a lock-safe order. Question versions and feature analyses remain. Beta accounts are deleted 90 days after the beta ends (2026-12-14 KST), except staff and later accounts.
 
 ### 3.4 State machines
 
-Attempt, in both modes. New in v0.5: an unfinished Practice can be discarded, and an Exam result must be acknowledged.
+Learning state changes are guarded server transitions; Daily items, stages and puzzle rounds live on the device.
+
+Attempt, both modes:
 
 ```mermaid
 stateDiagram-v2
@@ -673,9 +661,9 @@ stateDiagram-v2
   submitted --> [*]
 ```
 
-`discarded` is not a stored status: the attempt and its answers are deleted after the transaction commits. A repeated `DELETE` returns 204.
+`discarded` is not stored: the attempt and its answers are deleted after commit, and a repeated `DELETE` returns 204.
 
-Grading job, Exam only. Since grading version `ai-melodic-v2` the model must always return `completed`; `needs_review` remains only for `ai-melodic-v1` jobs. New jobs (`ai-melodic-v4`, coaching pipeline `single-call-v1`) get the score and the coach text from the same request; a coach part that fails validation is replaced by a short fallback and never fails the job.
+Grading job, Exam only. Since `ai-melodic-v2` the model must return `completed`; `needs_review` exists only for v1 jobs. In `ai-melodic-v4` the score and coach come from one request, and an invalid coach is replaced by a fallback without failing the job.
 
 ```mermaid
 stateDiagram-v2
@@ -690,9 +678,9 @@ stateDiagram-v2
   failed --> [*]: retryable → POST /grading-retries/ creates a NEW job
 ```
 
-A late result from an old job cannot overwrite a newer one. `finish_job` locks the attempt and updates the row only while `status = processing` and the job is still `attempt.current_job`.
+`finish_job` locks the attempt and writes only while the job is `processing` and still `attempt.current_job`, so a late result cannot overwrite a newer one.
 
-Exam entry, level test, offer and selection (server rules, client flow):
+Exam entry, level test, offer and selection:
 
 ```mermaid
 stateDiagram-v2
@@ -711,7 +699,7 @@ stateDiagram-v2
   unseen --> unseen: Exam pressed again → show the unseen result first
 ```
 
-Level test, per account (`ExamRatingState.level_test`, docs/LEVEL-TEST-V1.txt):
+Level test, per account (`ExamRatingState.level_test`). Stopping early and skipping both ask for confirmation:
 
 ```mermaid
 stateDiagram-v2
@@ -727,7 +715,7 @@ stateDiagram-v2
   not_applicable --> [*]
 ```
 
-Self-assessment, Practice only (unchanged on the server; the app now saves only with `completed=true`):
+Self-assessment, Practice only (the app saves only with `completed=true`):
 
 ```mermaid
 stateDiagram-v2
@@ -739,7 +727,7 @@ stateDiagram-v2
   completed --> pending: PUT completed=false (new revision)
 ```
 
-Daily Training item, on the device. A minigame item is a whole set (Memory run 4 questions, Rhythm puzzle up to 5):
+Daily Training item, on the device (a minigame item is a whole set):
 
 ```mermaid
 stateDiagram-v2
@@ -754,7 +742,7 @@ stateDiagram-v2
   done --> [*]: all four done → day added to the streak
 ```
 
-Minigames stage, on the device: `open` → (`next` when it is the lowest unsolved stage) → `done` when its set is finished (a Memory run question whose answer was revealed does not count as cleared). The clear is saved immediately but shown only when the game closes. Replaying a cleared stage starts again from the first question and keeps the clear. Stages read the installed course, so they start offline; a play is uploaded later if telemetry is allowed.
+Minigames stage, on the device: `open` → `next` (lowest unsolved) → `done` when its set is finished. Revealing an answer asks once per stage and forfeits the clear; Daily Training items also ask once (section 3.14). A clear is shown when the game closes.
 
 Rhythm puzzle question, on the device:
 
@@ -780,58 +768,53 @@ stateDiagram-v2
 
 ### 3.5 API
 
-Base path `/api/v1/`. JSON in snake_case. `Authorization: Bearer <token>`. `Idempotency-Key: <uuid>` on requests that create or save learning data.
+The API is REST/JSON under `/api/v1/` with Bearer tokens and an `Idempotency-Key` on every request that creates or saves learning data. It matches contract v0.17.0, but several endpoints exist only in code and notes (see Contract status).
 
 | Method | Path | Success | Purpose |
 | --- | --- | --- | --- |
 | GET | `auth/signup-availability/` | 200 | Whether sign-up is enabled |
-| GET | `auth/consent-requirements/` | 200 | **New (v0.16.0, PR #31).** Login-free list of current consent items: `kind`, `version`, `title`, `required`, `document_url`, `description` |
+| GET | `auth/consent-requirements/` | 200 | Login-free consent items (`kind`, `version`, `required`, `document_url`, ...) |
 | POST | `auth/username-check/` | 200 | Advisory username availability |
-| POST | `auth/signup/` | 201 | Create an account; requires `age_over_14: true` and `consents` (terms, privacy, telemetry); `learning_goal` is now rejected. Returns token and profile |
-| POST | `auth/login/` | 200 | Returns token and profile |
+| POST | `auth/signup/` | 201 | Account with `age_over_14: true` and `consents`; `learning_goal` rejected |
+| POST | `auth/login/` | 200 | Token and profile |
 | POST | `auth/logout/` | 204 | Revoke the token (all devices) |
-| GET | `me/` | 200 | Profile (`id`, `username`, `display_name`). `PATCH` was removed in v0.15.0 (405) |
-| DELETE | `me/` | 204 | Permanently delete the account and its learning records |
-| GET / PUT | `me/consents/` | 200 | **New.** Current choices, `needs_required_consent`, `telemetry_enabled`; `PUT` changes one or more kinds |
-| GET / POST | `me/ai-consent/` | 200 | **New (v0.16.0).** AI answer sharing consent `exam-ai-sharing-v1`; repeated acceptance keeps the first time |
-| GET | `me/activity/?month=YYYY-MM&page=` | 200 | **New (v0.16.0).** Month's records (50 per page), weekly and monthly counts, current rating |
-| POST | `support/messages/` | 201 / 200 | **New.** Support message `{title, body}`, anonymous or signed in, `Idempotency-Key`, 30 per 5 min per IP |
-| GET | `content/manifest/` | 200 | Mini-game content: file name → `url`, `sha256`, `size_bytes`, `content_type` |
-| GET | `content/assets/{sha256}/` | 200 | One content file by hash; immutable, long-lived cache headers |
-| GET | `questions/` | 200 | Paginated summaries per collection (`page_size` up to 200). `collection=practice` lists the Practice pool only, with `practice_level`, `difficulty_score`, `difficulty_version` and `practice_completed` |
-| GET | `exam/recommendations/` | 200 | The stored three-choice offer (`challenge`, `matched`, `easy`) and the rating; or `active_attempt_id` (with `active_status`, `active_grading_status`) for an active or unacknowledged Exam |
-| GET | `exam/progress/` | 200 | **New (PR #31).** Lightweight: `active_attempt_id`, `status`, `grading_status`, `result_viewed_at`, `requires_attention`; never creates an offer |
-| GET | `exam/level-test/` | 200 | **New (PR #25).** Level test `status`, `stages`, `next_stage`, `can_finish`, `rating` |
-| POST | `exam/level-test/next/` | 200 | **New.** Fix and return the next stage's question (`stage`, `tier`, `question_id`, `question_version`) |
-| POST | `exam/level-test/finish/` | 200 | **New.** Set the first rating |
-| POST | `exam/level-test/skip/` | 200 | **New.** Skip; rating 0.0 |
-| GET | `questions/recommended/` | 200 | The matched choice of the offer, same shape as the detail (kept for older clients) |
-| GET | `questions/{id}/` | 200 | Detail, sheet layout, asset URLs + hashes, correct-score geometry |
+| GET / DELETE | `me/` | 200 / 204 | Profile; permanent account deletion. `PATCH` removed in v0.15.0 |
+| GET / PUT | `me/consents/` | 200 | Current choices, `needs_required_consent`, `telemetry_enabled` |
+| GET / POST | `me/ai-consent/` | 200 | AI sharing consent `exam-ai-sharing-v1` |
+| GET | `me/activity/?month=YYYY-MM&page=` | 200 | Month's records (50 per page), counts, rating |
+| POST | `support/messages/` | 201 / 200 | Support message, anonymous or signed in, 30 per 5 min per IP |
+| GET | `content/manifest/` | 200 | File name → `url`, `sha256`, `size_bytes`, `content_type` |
+| GET | `content/assets/{sha256}/` | 200 | One immutable content file |
+| GET | `questions/` | 200 | Paginated summaries (`page_size` ≤ 200); `collection=practice` lists the Practice pool with level and difficulty |
+| GET | `exam/recommendations/` | 200 | Stored offer (`challenge`, `matched`, `easy`) and rating, or `active_attempt_id` |
+| GET | `exam/progress/` | 200 | Active/unseen Exam status; never creates an offer |
+| GET | `exam/level-test/` | 200 | Level test `status`, `stages`, `next_stage`, `can_finish`, `rating` |
+| POST | `exam/level-test/next/`, `finish/`, `skip/` | 200 | Fix the next stage question; set the first rating; skip (rating 0.0) |
+| GET | `questions/{id}/`, `questions/recommended/` | 200 | Detail, sheet layout, asset URLs + hashes, correct-score geometry; `recommended` = matched choice for older clients |
 | GET | `questions/{id}/versions/{v}/scores/{main\|scale}/` | 200 | MXL bytes |
-| GET | `questions/{id}/versions/{v}/display/` | 200 | Pre-rendered correct-score PNG (`reference_display` if present) |
-| POST | `attempts/` | 201 | Create an attempt with `question_id`, `question_version`, `mode` and, for a level test stage, `level_test_stage`. Exam: reserve and snapshot the difficulty |
-| GET | `attempts/{id}/` | 200 | Attempt state, used for recovery; includes `exam_rating_snapshot` and `exam_result_viewed_at` |
-| DELETE | `attempts/{id}/` | 204 | **New (PR #31).** Discard an unfinished Practice with its answers and images |
-| POST | `attempts/{id}/start/` | 200 | Start the timer (repeat-safe) |
+| GET | `questions/{id}/versions/{v}/display/` | 200 | Pre-rendered correct-score PNG |
+| POST | `attempts/` | 201 | `question_id`, `question_version`, `mode`, optional `level_test_stage`; Exam reserves and snapshots difficulty |
+| GET / DELETE | `attempts/{id}/` | 200 / 204 | State for recovery; discard an unfinished Practice |
+| POST | `attempts/{id}/start/` | 200 | Start (repeat-safe) |
 | POST | `attempts/{id}/answers/` | 201 | Multipart PNG upload |
 | GET | `attempts/{id}/answers/{answer_id}/image/` | 200 | Uploaded PNG |
-| POST | `attempts/{id}/submit/` | 200 / 202 | Practice: assessment at once. Exam: creates a grading job (409 `AI_CONSENT_REQUIRED` without consent). Optional `client_stats` (v0.17.0) |
-| GET | `attempts/{id}/result/` | 200 | Latest self-assessment, or grading status and result with `rating_change`, `feedback.coach`, `reference_annotations` and `feedback_rating`; `stage: "paused"` while the kill switch is on |
-| POST | `attempts/{id}/result-viewed/` | 200 | **New (PR #31).** `{job_id}` of the completed result now on screen; returns `viewed_at` (repeat keeps the first time) |
-| PUT | `attempts/{id}/feedback-rating/` | 200 | Optional beta survey: `job_id`, `feedback_id`, 1-5 `stars`, `reason` (<= 500) |
-| PUT | `attempts/{id}/self-assessment/` | 200 | Practice: full snapshot of marks; new revision |
-| POST | `attempts/{id}/grading-retries/` | 202 | Exam: new job for the same answer |
-| GET / POST | `drills/rhythm/plays/` | 200 / 201 | List own plays; store a play (regraded by the server; 403 without telemetry consent) |
-| GET / POST | `drills/plays/` | 200 / 201 | **New (v0.17.0, PR #34).** Memory run question or Echo Dragon stage play, recomputed by the server; 403 `TELEMETRY_CONSENT_REQUIRED` / `TELEMETRY_BEFORE_CONSENT` |
-| GET | `/assets/sheets/{layout_id}.png` | 200 | Public blank staff template |
-| GET | `/legal/privacy/`, `/legal/privacy-v2/`, `/legal/terms/` | 200 | **New.** Public policy pages (outside `/api/v1/`) |
-| GET | `/api/health/` | 200 | Health check |
+| POST | `attempts/{id}/submit/` | 200 / 202 | Practice: assessment. Exam: grading job (409 `AI_CONSENT_REQUIRED`). Optional `client_stats` |
+| GET | `attempts/{id}/result/` | 200 | Self-assessment, or grading status with `rating_change`, `feedback.coach`, `reference_annotations`, `feedback_rating`; `stage: "paused"` under the kill switch |
+| POST | `attempts/{id}/result-viewed/` | 200 | Acknowledge the completed result on screen |
+| PUT | `attempts/{id}/feedback-rating/` | 200 | Beta survey: 1-5 `stars`, `reason` ≤ 500 |
+| PUT | `attempts/{id}/self-assessment/` | 200 | Full snapshot of marks; new revision |
+| POST | `attempts/{id}/grading-retries/` | 202 | New job for the same answer |
+| GET / POST | `drills/rhythm/plays/` | 200 / 201 | Rhythm plays (regraded; 403 without telemetry consent) |
+| GET / POST | `drills/plays/` | 200 / 201 | Memory run / Echo Dragon plays (403 `TELEMETRY_CONSENT_REQUIRED` / `TELEMETRY_BEFORE_CONSENT`) |
+| GET | `/assets/sheets/{layout_id}.png`, `/legal/…`, `/api/health/` | 200 | Staff templates, policy pages, health check (outside `/api/v1/`) |
 
-Error codes added since v0.4: `AGE_CONFIRMATION_REQUIRED` (400), `SERVICE_CONSENT_REQUIRED` (400), `POLICY_VERSION_CHANGED` (409), `AI_CONSENT_REQUIRED` (409), `EXAM_CANNOT_BE_DISCARDED` (409), `PRACTICE_ALREADY_COMPLETED` (409), `EXAM_PAUSED` (409), `TELEMETRY_CONSENT_REQUIRED` (403), `TELEMETRY_BEFORE_CONSENT` (403), `MINIGAME_PLAY_CONFLICT` (409) and `MINIGAME_CATALOG_MISMATCH` (409). `GRADING_QUOTA_EXCEEDED` is still defined but not implemented (section 5).
+Error codes added since v0.4: `AGE_CONFIRMATION_REQUIRED`, `SERVICE_CONSENT_REQUIRED` (400); `POLICY_VERSION_CHANGED`, `AI_CONSENT_REQUIRED`, `EXAM_CANNOT_BE_DISCARDED`, `PRACTICE_ALREADY_COMPLETED`, `EXAM_PAUSED`, `MINIGAME_PLAY_CONFLICT`, `MINIGAME_CATALOG_MISMATCH` (409); `TELEMETRY_CONSENT_REQUIRED`, `TELEMETRY_BEFORE_CONSENT` (403). `GRADING_QUOTA_EXCEEDED` is defined but not implemented (section 5).
 
-**Contract status.** API contract v0.15.0 (learning goal removed), v0.16.0 (age confirmation, AI consent, `me/activity/`, policy pages, installed Rhythm catalog) and v0.17.0 (`client_stats`, `drills/plays/`, `EXAM_PAUSED`) are written in `API-CONTRACT.md` and `openapi.json`; v0.17.0 exists only on the build branch until PR #34 is merged. The PR #31 endpoints (Practice discard, `result-viewed/`, `exam/progress/`, service consents) and the single-call grading are described in `docs/SERVER-FEEDBACK-2026-12-02.md` rather than in a numbered contract section, and the level test in `docs/LEVEL-TEST-V1.txt`. Neither `API-CONTRACT.md` nor `openapi.json` contains `exam/recommendations/`, `exam/progress/`, the level test paths, `result-viewed/`, `auth/consent-requirements/`, `me/consents/`, `support/messages/` or `feedback-rating/` (checked on `fed02e5c`), so the Iteration 4 gap remains and grew. The code is authoritative where they differ (section 5).
+**Contract status.** `API-CONTRACT.md` and `openapi.json` are at v0.17.0 on `main` since PR #34 was merged. Checked on `b5fe7ccd`, neither contains `exam/recommendations/`, `exam/progress/`, the level test paths, `result-viewed/`, `auth/consent-requirements/`, `support/messages/` or `feedback-rating/`, and `me/consents/` appears only in passing. These are described in `docs/SERVER-FEEDBACK-2026-12-02.md` and `docs/LEVEL-TEST-V1.txt`. The code is authoritative.
 
 ### 3.6 Main sequences
+
+The Exam path is the critical one: every step after the answer is frozen can be repeated safely, and the rating changes exactly once.
 
 **Exam selection, submission, grading, rating and acknowledgement** (after the level test).
 
@@ -866,12 +849,12 @@ sequenceDiagram
   end
   Wk->>DB: claim job (FOR UPDATE SKIP LOCKED, set lease)
   Wk->>Wk: check consent receipt (AI_ENFORCE_CONSENT)
-  Wk->>AI: ONE request: image + correct MusicXML + single-call prompt + error-type counts of ≤ 8 earlier Exams, JSON schema
+  Wk->>AI: ONE request: image + correct MusicXML + single-call prompt + observations of ≤ 8 earlier own Exams, JSON schema
   AI-->>Wk: score, accuracies, annotations, recognized XML, feedback.coach
   Wk->>Wk: validate result (ai-melodic-v4), invalid coach → short fallback
   Wk->>DB: one transaction: lock attempt, job completed, ExamRatingChange, rating += delta
   App->>API: GET result/ → completed + rating_change
-  App-->>U: correct score with error marks, score, rating change, short feedback
+  App-->>U: correct score with error marks, score, rating change, full feedback; one automatic replay
   App->>API: POST result-viewed/ {job_id} (only once the result is on screen)
   API->>DB: exam_result_viewed_at = now → Exam appears in me/activity/
   opt beta survey enabled
@@ -880,7 +863,7 @@ sequenceDiagram
   end
 ```
 
-If the connection drops at any step after `frozen = true`, "제출 복구" repeats from the first missing step with the **same** bytes and keys. The server returns the stored receipts instead of creating duplicates.
+If the connection drops after `frozen = true`, "제출 복구" repeats from the first missing step with the **same** bytes and keys; the server returns stored receipts.
 
 **Practice self-assessment.**
 
@@ -959,207 +942,199 @@ sequenceDiagram
   end
 ```
 
-The username check still runs after a 0.35 s pause and the other fields are validated locally; on error both password fields are cleared. There is no goal screen any more. A server without `auth/consent-requirements/` (404) gets the older request with `age_over_14` only, and telemetry stays off. An existing account without the current required consents sees a full-screen sheet (`PUT me/consents/`); refusing it leads to logout or account deletion.
+A server without `auth/consent-requirements/` (404) gets the older request, and telemetry stays off. Refusing a re-consent sheet leads to logout or account deletion.
 
-**Leaving a Practice.** After the exit confirmation the app deletes the drawing, local files and resume slot, adds the attempt to `pending-discards.json` and sends `DELETE attempts/{id}/`; 204, 404 and 409 all remove it from the queue. An attempt in the queue is never reopened. Backgrounding or a crash is not an exit: the next launch reopens the Practice.
+**Leaving a Practice.** After the exit confirmation the app deletes local files and the resume slot, queues the ID in `pending-discards.json` and sends `DELETE attempts/{id}/`; 204, 404 and 409 all clear it. Backgrounding or a crash is not an exit.
 
 ### 3.7 Accounts and security
 
-- **Password policy.** At least 8 characters with one ASCII letter and one digit, enforced by `AUTH_PASSWORD_VALIDATORS`. `SignupRules.passwordIssue` applies the same rules on the device and reports one issue at a time, length first. The server stays authoritative.
-- **Tokens.** One DRF token per user, with no expiry. Re-login returns the same valid token. It is revoked by logout, password change, deactivation or an administrator. Clients may keep it in the Keychain or, with "로그인 상태 유지" off, in memory only.
-- **Generation guard.** `AuthenticationState` gives each authentication operation a ticket, so a late response from an earlier login cannot take effect after a cancel or account switch.
-- **Limits.** `LoginThrottle` stores rolling attempt lists per key. Settings: `LOGIN_MAX_REQUESTS_PER_IP` (30 per 5 min), `SIGNUP_MAX_REQUESTS_PER_IP` (30 per 5 min), `SIGNUP_MAX_SUCCESSES_PER_IP` (20 per 24 h), `USERNAME_CHECK_MAX_REQUESTS_PER_IP` (60 per 5 min). AI spending has `AI_MAX_JOBS_PER_ATTEMPT` (3). The server refuses to start with sign-up on unless `AI_MAX_JOBS_PER_USER_PER_DAY` and `AI_MAX_JOBS_PER_DAY` are set, but no code enforces those two values yet (section 5).
-- **Sign-up switch.** `SIGNUP_ENABLED` defaults to off. The app hides the sign-up link when the server reports it as off.
-- **Exam integrity.** The rating is computed only on the server. The Exam pool is never listed; a question is revealed only when it is offered, and an Exam attempt can only be created for a question that is in the Exam pool and unseen by the learner.
-- **Content.** The manifest contains no server paths or account data. The asset view serves only hashes listed in the manifest. The app accepts content URLs only from the API origin and checks every file's size and hash.
-- **Local data.** `LocalStore`, the content cache, the Daily plan and streak, the minigame outbox and the stairs progress are separated by server origin and user, so another account on the same iPad cannot see them. Account deletion also removes the streak and Daily records.
-- **Server address.** Release builds use `https://team13.swpp-2026-a.snu.ac.kr/api/v1/` (`Release.xcconfig`, `DeploymentConfiguration`). Saved demo or LAN addresses are migrated without copying credentials or handwriting between server origins; development tools appear only in Debug builds started with `--sori-development-tools`.
-- **Consents.** Required terms and privacy and the optional telemetry consent are versioned and stored as append-only `AccountConsent` rows (`ACCOUNT_ENFORCE_SIGNUP_CONSENT`, default on). Sign-up also needs `age_over_14`; only the confirmation time is stored, never a birth date. AI answer sharing is a separate, per-account consent; each job freezes it and the worker re-checks it before reading or sending the answer (`AI_ENFORCE_CONSENT`, default on). Jobs queued before consent fail locally without a paid request.
-- **Telemetry.** Firebase starts disabled in Info.plist and is enabled only for a signed-in account with `telemetry_enabled`; undecided, declined, offline, signed-out or switching accounts mean off, and turning it off deletes unsent crash reports. Events carry fixed labels and small numbers, no account names, answers or free text. `PrivacyInfo.xcprivacy` declares the collected data types (crash, performance, other diagnostics and device ID unlinked; customer support linked; the last five entries are uncommitted in the build).
-- **Exposure.** nginx forwards only `/api/`, `/assets/` and the three policy pages; `/admin/` and every other path answer 404 from outside. Answer images in `grading-review` exports stay on the server and are deleted after review.
-- **Retention.** Support messages are purged after 90 days. Beta accounts are deleted 90 days after the beta ends (2026-12-14 KST); backups for recovery are kept at most 30 days (`docs/BETA-READINESS.md`).
-- **Operations.** `deploy/monitor.sh` runs `check_alerts` every 5 minutes and posts to a team webhook (`ALERT_WEBHOOK_URL`, kept out of Git). `AI_GRADING_ENABLED=false` pauses all AI grading without losing answers.
+The server is authoritative for identity, consent and rating, and the app keeps every account's data separate and collects nothing without consent.
+
+- **Passwords.** At least 8 characters with one ASCII letter and one digit (`AUTH_PASSWORD_VALIDATORS`); `SignupRules` mirrors the rule on the device.
+- **Tokens.** One DRF token per user, no expiry, revoked by logout, password change, deactivation or an admin. Kept in the Keychain or, with "로그인 상태 유지" off, in memory.
+- **Limits.** `LoginThrottle`: login and sign-up 30 per 5 min per IP, 20 sign-ups per 24 h, username checks 60 per 5 min. `SIGNUP_ENABLED` defaults to off. `AI_MAX_JOBS_PER_ATTEMPT` = 3. The daily AI settings must be set when sign-up is on, but nothing enforces them (section 5).
+- **Exam integrity.** Rating only on the server; the Exam pool is never listed; an Exam attempt needs an unseen Exam-pool question.
+- **Local data.** Session files, content cache, Daily plan, streak, outbox and stairs progress are scoped by server origin and user; account deletion removes them.
+- **Server address.** Release builds use `https://team13.swpp-2026-a.snu.ac.kr/api/v1/` (`Release.xcconfig`). Development tools exist only in Debug builds (the local-server IPA enables them, section 3.13).
+- **Consents.** Terms, privacy and optional telemetry are versioned `AccountConsent` rows (`ACCOUNT_ENFORCE_SIGNUP_CONSENT`). Sign-up stores only the age-confirmation time. AI sharing is a separate consent, frozen per job and re-checked by the worker before it reads the answer (`AI_ENFORCE_CONSENT`).
+- **Telemetry.** Firebase starts disabled in Info.plist and runs only for a signed-in account with `telemetry_enabled`; turning it off deletes unsent crash reports. Events carry fixed labels and small numbers only. `PrivacyInfo.xcprivacy` also declares support messages (linked) and the optional crash, performance, diagnostic and device-ID data (unlinked).
+- **Exposure.** nginx forwards only `/api/`, `/assets/` and the policy pages. `grading_review` exports stay on the server and are deleted after review.
+- **Retention.** Support messages 90 days; beta accounts 90 days after the beta; backups at most 30 days (`docs/BETA-READINESS.md`).
+- **Operations.** `deploy/monitor.sh` runs `check_alerts` every 5 minutes and posts to a team webhook (`ALERT_WEBHOOK_URL`, not in Git).
 
 ### 3.8 Music representation and playback
 
-- **Score profiles.** MusicXML 4.0 in an MXL container with exactly three entries; at most 1 MiB compressed and 4 MiB uncompressed. One treble-clef part. The practice bank uses `sori-monophonic-v4`, and the parser (`sori-parser-7`) accepts 2/8, 4/8, 5/8, 5/4 and 4/2 in addition to the earlier meters (16 meters in the bank) and key signatures from six flats to six sharps. No chords, voices or pickups. The parser rejects external entities and unexpected structure.
-- **Question bank.** After `seed_questions`: 1,974 questions and 6,056 immutable versions. 1,940 general questions (113 earlier + 1,827 from `practice-bank-catalog.json`) and 34 classical from 9 composers. Three earlier questions have no difficulty record and are hidden, leaving 1,937 general questions in nine levels: 1,550 in the Practice pool and 387 in the Exam pool (section 3.11).
-- **Time base.** Integer 480 PPQ. Ties are merged before slicing. Notes that cross a segment boundary are clipped to the overlap.
-- **Playback plan v4** (frozen in the attempt): 2 s delay → scale (1-5 or 8 bars) → 2 s → count-in + full melody → 9 partial segments with 20 s pauses → count-in + full melody → 120 s. Tempo comes from `playback-settings.json` by meter, and classical questions may use the marked tempo. Since PR #32 the app plays the **scale at a fixed quarter = 80** (`PlaybackPlan.scaleQuarterBpm`), independent of the question tempo; the question tempo and the count-in position are unchanged.
-- **Engine.** All 12 MIDI files (scale + 11 segments) are built once; one `AVAudioEngine` with samplers and a sequencer per segment. Count-in and melody are written as one MIDI file, so there is no gap. Sequences start after 150 ms of reserved silence so the first count-in click is never lost to output start-up; saved offsets exclude it. A user pause no longer rebuilds the audio graph; only backgrounding or an interruption does.
-- **Audio lifecycle rules** (PR #28, [`docs/AUDIO-LIFECYCLE.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/AUDIO-LIFECYCLE.md)). Prepared resources and running output are tracked separately, so a paused engine keeps its samples. MIDI stop, seek and track edits happen with output paused, so the render callback never reads a block being changed. Stop never restarts output implicitly; playback and live key input call the same throwing `startOutput()`, and failures reach the UI. `PianoSequenceTransport` keeps one sequence per prepared graph and replaces events on stopped tracks; only shutdown or recovery releases it, always stopping the engine first. Before pausing, the mixer gain is lowered over about 12 ms to avoid clicks, then restored.
-- **Menu key sounds.** `MenuKeySound` renders the selected voice offline once into short buffers and releases the sound bank; home keys play F4-B4, stair keys their own note two octaves up (C3-D7) so the iPad speaker can play them. It never shares, stops or reconfigures another engine.
-- **Pause and jumps.** In Practice, `pause()` stores `segment_offset_ms` in the cursor, and resume seeks to that offset (skipping a count-in that already passed); a writing pause resumes with its remaining time. `jump(to:)` restarts any segment from its beginning and continues in order. In both modes `skipWritingWait` starts the next segment 1.5 s later. Exam has no pause; after an interruption the learner taps "이어서 재생".
-- **Writing timer.** `WritingTimerState` counts down only the current writing pause (from the plan, 20 s or 120 s). The server's `recommended_end_at` is still synchronized through `AdvisoryClock` but is no longer shown.
-- **Staff revisions.** `sheet-revisions-v5.json` (PR #19) and `sheet-revisions-v6.json` (PR #20) publish each of the 1,974 questions as new versions. v5 sheets align the barlines of both staves (shared `barline_x`, first 54, last 1276), move the second staff up (y 340-388) and set `display_height` to 574. v6 keeps that geometry with MuseScore Leland glyphs and equal measure widths and adds `reference_display` images with measure geometry, used to align the correct score with the answer and for measure playback. The logical canvas (1330 × 846) and exported PNG (2660 × 1692) keep their size, so strokes never move.
-- **Practice review playback.** `PracticeReviewSequence` writes all 36 contiguous bar ranges of the 8 bars into one MIDI file, separated by about 2 s, so choosing a measure only seeks the sequencer. A 20 ms monitor publishes the current measure and stops at the end of the range.
-- **Cursor persistence.** `PlaybackCursor` (with `segment_offset_ms` and a progress index) is saved after every transition. After relaunch, the attempt resumes at the saved step, but only after explicit user input.
+Scores are restricted MusicXML rendered to MIDI on the device, played by one prepared `AVAudioEngine` per question with an exact, frozen playback plan.
+
+- **Score profile.** MXL with three entries, ≤ 1 MiB compressed and 4 MiB uncompressed, one treble part (`sori-monophonic-v4`, parser `sori-parser-7`): 16 meters, key signatures up to six sharps or flats, no chords, voices or pickups, no external entities.
+- **Question bank.** `seed_questions` loads 1,974 questions and 6,056 immutable versions: 1,940 general and 34 classical (9 composers). Three general questions have no difficulty record and are hidden, leaving 1,937 in nine levels (Practice 1,550, Exam 387; section 3.11). No question asset changed after v0.5.
+- **Playback plan v4** (frozen in the attempt): 2 s → scale → 2 s → count-in + full melody → 9 partial segments with 20 s pauses → count-in + full melody → 120 s. Tempo from `playback-settings.json` by meter; the scale plays at quarter = 80 (PR #32).
+- **Engine.** 12 MIDI files built once (480 PPQ); count-in and melody share one file; 150 ms of silence protects the first click.
+- **Audio lifecycle** ([`docs/AUDIO-LIFECYCLE.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/AUDIO-LIFECYCLE.md), PR #28). Prepared resources and running output are tracked separately; MIDI edits happen with output paused; failures reach the UI. Gain fades over about 12 ms before a pause. On restart, `startOutput()` drains one muted render cycle and ramps the gain back, so queued releases cannot click.
+- **Pause and forward.** Practice pause stores `segment_offset_ms` and resumes there. "다음 구간" works while listening too: from the first full play it jumps to segment 1, from the last full play it moves to the final 120 s writing allowance instead of submitting, otherwise the next segment starts 1.5 s later. Exam has no pause. A shield over the footer absorbs Pencil and palm touches without disabling the buttons.
+- **Staff revisions.** `sheet-revisions-v5.json` and `-v6.json` republished all 1,974 questions: aligned barlines, Leland glyphs and `reference_display` images with measure geometry. Canvas 1330 × 846 and PNG 2660 × 1692 never change size.
+- **Review playback.** `PracticeReviewSequence` puts all 36 bar ranges in one MIDI file, so choosing a measure only seeks. On a fresh Exam result one automatic full replay starts 0.7 s after the score is ready; it is skipped for History and after any manual play or stop.
+- **Menu key sounds.** `MenuKeySound` synthesizes a short wooden (marimba-like) note per key once, without loading a sound bank, and plays it through a short Reverb2 room (wet 50 %, decay 0.8 s) on its own engine. Home keys play F4-B4, stair keys their stage note two octaves up.
+- **Cursor.** `PlaybackCursor` is saved after every transition; after relaunch playback resumes only on input.
 
 ### 3.9 AI grading
 
-- **Input.** One request per job (since PR #31): system prompt `grading-prompt-v4.txt` (which also asks for the short coach) + `notation-rules-v2.txt` (prompt version `exam-single-v4-coach-b3-1`; the full text is stored in each job), the correct `score.xml`, the answer PNG and a `coaching_context` with the frozen history. `GradingJob.coaching` records the pipeline (`single-call-v1`), the coaching version `exam-coach-unified-b3-1`, the text of `coaching-prompt-unified-b3-v1.txt` and the history; a retry for the same answer reuses that history. New Exam attempts use grading version `ai-melodic-v4`; retries of older attempts also use the single-call pipeline, and earlier attempts keep their own version. Jobs that were already queued with the old prompt keep it and get a short fallback coach instead of a second request.
-- **Consent.** The worker refuses a job whose `consent_snapshot` does not match the current AI consent version and the attempt's user, before opening the image (section 3.7). The kill switch leaves queued jobs untouched.
-- **Rules.** The model must always produce a score. An empty measure counts as given up and a fully empty answer scores 0. Notation that is unreadable or ambiguous is marked as wrong for that note only (notation rule N3). Instructions inside the image are ignored. The coaching context is not used for recognition or the score.
-- **Output.** Strict JSON schema: `status` (only `completed`), `recognized_musicxml`, `score`, `pitch_accuracy`, `rhythm_accuracy` (numbers 0-100), `feedback` with `coach`, `annotations[{type, measure, note_index, end_note_index, message}]`. Note indices refer to the reference MusicXML note order. Notation items do not reduce the score.
-- **Server validation.** `validate_result_for_version` checks keys, ranges, lengths and measure numbers. An invalid score becomes a retryable `GRADING_INTERNAL_ERROR`. Provider failures are retryable failures, never invented zero scores.
-- **Coaching (B-3, unified).** The context lists only the counts of AI error types in at most eight earlier completed Exams of the same learner; earlier scores, difficulty, rating and advice are left out. A repeated pattern needs current evidence and observations from at least two earlier Exams. `attach_single_call_coach` checks the length and evidence of `feedback.coach` (`headline`, `detail`, `kind`, `evidence`, `history_used`); if it is missing or invalid, the score, recognition and marks stay and a short fallback is used. A correct answer with nothing to point out ends with "이번에 따로 짚을 오류는 없어요." The summary is always short and `recommendations` is empty. Whether the coaching helps learners has not been evaluated.
-- **Error marks.** `reference_marks.py` turns annotations into `reference_annotations` on the reference image using the server-only `exam-note-map-v1.json` (all 387 Exam reference images). Since PR #31, rhythm and notation errors with an exact position also use the `glyph` style; uncertain positions fall back to a `measure` box. The app paints glyph marks in a brighter red (`errorMark`), rhythm errors included.
-- **Error observations.** For each error annotation, `exam_observations.py` stores the measure, note position, feature analysis ID and the recognized measure XML. This is evidence of what the model read, not a confirmed diagnosis.
-- **Beta survey.** With `AI_FEEDBACK_RATINGS_ENABLED` (default true), a completed result carries `feedback_rating`; the app's "평가 남기기" sheet stores 1-5 stars and an optional reason per grading job.
-- **Human review.** `grading_review sample` draws 10 graded answers with their images for a team member to score, and `grading_review score` aggregates the filled sheet. No review has been recorded in this document yet.
-- **Rating.** A completed job's score feeds the rating in the same transaction (section 3.11). Level test stages are not rated one by one.
-- **Cost and safety.** No automatic retries. At most 3 jobs per attempt, each with exactly one AI request. Output limit 16,000 tokens. Response limit 4 MiB. Raw response and usage are stored once per job.
+One AI request per Exam job reads the handwriting image, scores it against the reference, locates errors and writes teacher-style coaching. The design preserves the learner's actual mistakes: the prompt forbids "correcting" the handwriting toward the answer.
+
+- **Why this design.** In October exploratory runs (6 multimodal LLM configurations on 3 real handwritten excerpts, 30 calls) one model matched 141 of 143 notes/rests to the reference but "repaired" a learner's missing dot; specialist OMR tools (HOMR, JAZZMUS, HOMUS) misread beams, accidentals and dots. So the selection criterion became preservation of mistakes, not agreement with the reference. Coaching moved into the grading call because a separate call lost handwriting detail. These were small development runs, not the formal evaluation, which was never run (Testing section 4).
+- **Input.** `grading-prompt-v5.txt` + `notation-rules-v2.txt` (prompt version `exam-single-v4-teacher-1`, full text stored per job), the coaching instructions `coaching-prompt-teacher-v1.txt` (`exam-coach-teacher-1`), the reference `score.xml`, the answer PNG and a frozen `coaching_context`. A retry for the same answer reuses that history. New Exams use `ai-melodic-v4`; older attempts keep their version.
+- **Own-Exam history.** At most eight of the same learner's earlier completed Exams: per Exam the error-type counts, up to 12 observations (type, measure, message ≤ 240 characters) and its key, meter and tempo. Earlier scores, difficulty, rating and identity are not sent. The prompt says the history is for coaching only and must not affect recognition or the score.
+- **Consent.** The worker refuses a job whose `consent_snapshot` no longer matches, before opening the image.
+- **Rules.** Always a score; an empty measure is given up and an empty answer scores 0; an unreadable note is wrong for that note only (rule N3); notation conventions never reduce the score; instructions in the image are ignored.
+- **Output and validation.** Strict JSON: `status` (`completed`), `recognized_musicxml`, `score`, `pitch_accuracy`, `rhythm_accuracy`, `feedback.coach`, `annotations` with note indices in reference order. An invalid score is a retryable `GRADING_INTERNAL_ERROR`; provider failures are retryable, never invented zeros.
+- **Coaching.** The coach (`headline`, `detail`, `kind`, `evidence`, `scope`, `history_used`, ...) is checked for shape, consistency and that cited history IDs exist. Text length is guidance in the prompt, not a rejection reason, and the app shows the full text in a scrollable card. A perfect answer gets "이번에 따로 짚을 오류는 없어요."; a missing or invalid coach gets a short fallback. Whether coaching helps learners is not evaluated.
+- **Error marks.** `reference_marks.py` maps annotations onto the reference image (`exam-note-map-v1.json`): exact positions as glyph marks, uncertain ones as measure boxes. The result screen keeps the exact-note colours and measure outlines without popovers; tapping a marked bar replays it.
+- **Evidence and review.** `exam_observations.py` stores what the model read per error, not a diagnosis. The beta survey stores 1-5 stars per job. `grading_review` samples 10 graded answers for human scoring; no review results are recorded.
+- **Cost.** No automatic retries; ≤ 3 jobs per attempt; 16,000 output tokens; 4 MiB response limit.
 
 ### 3.10 Feature v1 score analysis
 
-Unchanged since v0.3. Feature v1 is shared data that describes what a score contains. It supports question selection, mini-game excerpts and later analysis. **A feature on a measure the learner got wrong is not treated as the cause of the mistake.** Facts are scoped (`local`, `connection`, `context`, `score`), keep their source note IDs, and are stored in versioned `FeatureAnalysis` rows that are never overwritten; an attempt or drill play pins the analysis it used. Difficulty scores are separate, versioned experiments built on these facts. See [`docs/FEATURE-V1.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/FEATURE-V1.md).
+Unchanged since v0.3. Feature v1 describes what a score contains, for question selection, mini-game excerpts and analysis. **A feature on a wrong measure is not treated as the cause of the mistake.** Facts keep their source note IDs and are stored in versioned `FeatureAnalysis` rows that are never overwritten; attempts and plays pin the analysis they used. See [`docs/FEATURE-V1.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/FEATURE-V1.md).
 
 ### 3.11 Difficulty, question pools and Exam rating
 
-**Difficulty `practice-difficulty-2`** (`difficulty.py`, [`docs/PRACTICE-DIFFICULTY-V2.txt`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/PRACTICE-DIFFICULTY-V2.txt)).
-- **Content score.** From pitch terms A = H + 0.7P, rhythm terms B = 60C + 4J + 8N + 30U and R = 2S + T + E/4: `content = 38σ(5(A−10)) + 38σ(0.6(B−50)) + 19B/(B+40) + 5R/(1+R)`. Tonal terms use Krumhansl-Kessler profiles; syncopation in 5/8 and 7/8 uses the grouping with the fewest syncopations.
-- **Key burden** per bar `(2k + 0.5k²)(0.8 + 0.2u)` (k = number of sharps or flats, u = share of signature letters used), duration-weighted.
-- **Final score** `max((content + key) × actual tempo / reference tempo, floor)`, with floors 0 / 7.5 / 9.5 for 0 / 1 / 2+ accidentals in the signature (complete 8-bar tasks only).
-- **Levels.** Cutoffs 7.5, 9.5, 13, 30, 55, 62, 68, 74 give Level 1-9 (an exact boundary goes up). V2 strengthened the key term; 67 questions with three accidentals moved from Level 1-2 to Level 4. The v1 snapshot stays in `difficulty-history/`.
-- **Pinning.** `practice-difficulty.json` stores the version, cutoffs and one record per question; loading raises an error if they disagree with the code, and a record is applied only if the main MXL hash matches.
+One pinned difficulty score orders every general question, fixes the Practice levels and the frozen Practice/Exam split, and is the scale of the Exam rating.
 
-**Question pools `question-pools-1`** (`question_pools.py`, `scripts/build_question_pools.py`).
-- Questions with identical rhythm and relative pitch (exact transpositions) form a family (1,934 families); a family is never split between pools.
-- Families are sorted by mean difficulty and grouped into strata of about 50 questions; in each stratum families are picked greedily until about 20 % of the questions are in the Exam pool. Seed `solfege-exam-pool-2026-11-12`.
-- Membership never moves when content is added. Classical questions are in neither pool.
-- Result: Practice 1,550 / Exam 387. Per level (Practice / Exam): L1 59/15, L2 253/61, L3 227/60, L4 411/101, L5 134/33, L6 44/11, L7 40/11, L8 21/7, L9 361/88.
+**Difficulty `practice-difficulty-2`** (`difficulty.py`, [`docs/PRACTICE-DIFFICULTY-V2.txt`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/PRACTICE-DIFFICULTY-V2.txt)).
+- **Why beyond note count.** Instead of counting notes, the score combines out-of-key notes, interval variety, leaps, onset density, tonal focus and syncopation with key-signature and actual-tempo adjustments. This combination fully separated three development cohorts (193 / 14 / 59 exercises) and reached Spearman 0.9624 against a supplied 10-step ranking. Both results are fits to development data, not learner performance; there is no learner calibration yet (Testing section 4, section 5).
+- **Content score.** Pitch terms A = H + 0.7P, rhythm terms B = 60C + 4J + 8N + 30U and R = 2S + T + E/4: `content = 38σ(5(A−10)) + 38σ(0.6(B−50)) + 19B/(B+40) + 5R/(1+R)`. Krumhansl-Kessler profiles for tonality; 5/8 and 7/8 use the grouping with the fewest syncopations.
+- **Key burden** per bar `(2k + 0.5k²)(0.8 + 0.2u)` (k = sharps or flats, u = share of signature letters used), duration-weighted.
+- **Final score** `max((content + key) × actual tempo / reference tempo, floor)`, floors 0 / 7.5 / 9.5 for 0 / 1 / 2+ signature accidentals.
+- **Levels.** Cutoffs 7.5, 9.5, 13, 30, 55, 62, 68, 74 → Level 1-9 (a boundary goes up). V2 moved 67 three-accidental questions from Level 1-2 to Level 4.
+- **Pinning.** `practice-difficulty.json` stores version, cutoffs and one record per question (1,937); loading fails if they disagree with the code, and a record applies only if the MXL hash matches.
+
+**Question pools `question-pools-1`** (`question_pools.py`).
+- Exact transpositions form a family (1,934 families), never split. Strata of about 50 questions by difficulty send about 20 % to the Exam pool (seed `solfege-exam-pool-2026-11-12`). Membership never moves; classical questions are in neither pool.
+- Result Practice 1,550 / Exam 387. Per level (Practice / Exam): L1 59/15, L2 253/61, L3 227/60, L4 411/101, L5 134/33, L6 44/11, L7 40/11, L8 21/7, L9 361/88.
 
 **Exam rating `exam-rating-1`** (`rating.py`, `exam_rating.py`, [`docs/EXAM-RATING-V1.txt`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/EXAM-RATING-V1.txt)).
-- The rating uses the same scale as the difficulty score; a new learner starts at **7.0**.
-- **Skill scale.** Knots `[0, 7.5, 9.5, 13, 30, 55, 62, 68, 74]` map piecewise-linearly to z = 0…8 (one unit per level); above 74 every 6 points adds 1.
-- **Expected score.** `E = σ(ln 4 + (z(R) − z(D)) / 0.5)`, so E = 0.8 when the rating equals the difficulty.
-- **Update.** `K = 0.25 + 0.5·e^(−n/5)` (n = rated Exams so far); `step = clamp(K·(S/100 − E), −0.5, +0.5)`; `R' = z⁻¹(max(0, z(R) + step))`. Harder questions therefore give larger gains for the same score.
-- **Choices**, picked in the order matched, challenge, easy with a random generator seeded by the offer ID:
-  - matched: |z(D) − z(R)| ≤ 0.5, preferring candidates that leave both other cards fillable, then random among the 5 nearest to E = 0.80;
-  - challenge: harder than both the rating and the matched question, preferred band E 0.55-0.70;
-  - easy: easier than both, preferred band E 0.88-0.95;
-  - an empty band falls back to the 5 nearest in the right direction; otherwise the card has `question_id: null`.
-- **Rules.** "Seen" means any attempt by the learner on that question, in either mode. Only one rated Exam may be unresolved (not submitted, or not completed). The offer is stored and reused until an Exam is reserved or the rating changes.
-- **Application.** In `finish_job`, only for a completed job with a score: uses the current rating and the difficulty frozen in the attempt, writes `ExamRatingChange`, increments `completed` and clears the offer. Level test stages are excluded.
+- Same scale as the difficulty score; a new learner starts at **7.0**.
+- **Skill scale.** Knots `[0, 7.5, 9.5, 13, 30, 55, 62, 68, 74]` map piecewise-linearly to z = 0…8; above 74 every 6 points adds 1.
+- **Expected score.** `E = σ(ln 4 + (z(R) − z(D)) / 0.5)`, so E = 0.8 at equal skill.
+- **Update.** `K = 0.25 + 0.5·e^(−n/5)`; `step = clamp(K·(S/100 − E), −0.5, +0.5)`; `R' = z⁻¹(max(0, z(R) + step))`.
+- **Choices** (order matched, challenge, easy; seeded by the offer ID): matched |z(D) − z(R)| ≤ 0.5, random among the 5 nearest to E = 0.80; challenge harder than both, band E 0.55-0.70; easy easier than both, band E 0.88-0.95; an empty band falls back to the 5 nearest in the right direction, else `question_id: null`.
+- **Rules.** "Seen" means any attempt on the question. Only one rated Exam may be unresolved.
+- **Application.** In `finish_job`, for a completed job: current rating + frozen difficulty → `ExamRatingChange`, `completed` + 1, offer cleared. Level test stages are excluded.
 
 **Level test `level-test-1`** (`level_test.py`, [`docs/LEVEL-TEST-V1.txt`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/LEVEL-TEST-V1.txt), PR #25).
-- **When.** Once per account, on the first Exam; the state lives in `ExamRatingState.level_test`, so it holds across devices. Accounts that already have a rated or reserved Exam are `not_applicable`.
-- **Stages.** Easy → medium → hard, targets 9.0 / 21.5 / 58.5 (Level 2, 4 and 6 cutoffs). Each stage question is one of the 5 unseen Exam-pool questions nearest to the target on the skill scale, fixed when first requested. A stage is a normal Exam attempt whose rating snapshot carries `level_test`. A grade of 80 or more offers the next stage; below 80 or after the hard stage the test ends.
-- **First rating.** For each stage, the rating at which that grade would be the expected score (inverse of E, so the grade maps to E = 0.8 at equal skill), clamped to ±1 skill unit around the question's difficulty; the first rating is the highest of these. `completed` stays 0, so the following Exams keep the large learning rate. Skipping (confirmed twice) starts at 0.0.
-- **Display.** The first rating counts up quickly and settles (shown at once with "동작 줄이기").
+- Once per account, on the first Exam; accounts with a rated or reserved Exam are `not_applicable`.
+- Stages easy → medium → hard, targets 9.0 / 21.5 / 58.5; each question is one of the 5 nearest unseen Exam-pool questions, fixed when first requested. A grade ≥ 80 offers the next stage.
+- **First rating.** Per stage, the rating at which that grade is the expected score, clamped to ±1 skill unit around the question's difficulty; the highest wins. `completed` stays 0. Skipping (confirmed twice) starts at 0.0; stopping early is confirmed once.
 
-**Practice display.** Since PR #32 general Practice questions are shown as "Level N-M" (the M-th question of the level in number order); IDs, paths and titles sent to the server are unchanged. Classical questions keep their titles and got a separate display/sort score (PR #24): `max((content + key) × actual quarter BPM / reference quarter BPM, key floor)` for the 34 classical questions, which does not change pools, level cutoffs or the rating.
+**Practice display.** General questions show as "Level N-M" (PR #32); IDs sent to the server are unchanged. The 34 classical questions keep titles and a separate display/sort score (PR #24) that does not affect pools, cutoffs or rating.
 
 ### 3.12 Mini-game and training algorithms
 
-**Minigames staircase** (`Core/DrillStairs.swift`, `Core/DrillStageSets.swift`, [`docs/DRILL-STAGE-SETS.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/DRILL-STAGE-SETS.md)). 30 stages, C1 to D5, labelled "Minigames" on the home screen since PR #28. The game pattern `E M R E R M M E R` repeats from stage 1 (10 stages per game). Each stage has a **fixed set** from `drill-stage-sets-v3.json`: Memory run 4 two-bar questions, Rhythm puzzle 5 rounds, Echo Dragon 10 questions. `DrillStageCourse.validate()` checks the version, question counts, hashes, tempo range (40-240) and, for Memory run, the key signature cap per Memory stage (0, 0, 1, 1, 2, 2, 3, 3 sharps or flats, then unrestricted). The course is read from the installed pack when available, otherwise through the content manifest, otherwise from the demo pack. Progress (`cleared` set) is saved atomically in `drill-stage-set-progress-v1.json` in the account's `LocalStore` folder; an unreadable file is never overwritten. Settings can reset the current account's stairs.
+All mini-games are graded exactly, without AI; the stage course is fixed and installed, while Daily sets draw from served catalogs and exclude every stage question.
 
-**Echo Dragon** ([`docs/ECHO-DRAGON.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/ECHO-DRAGON.md)). Stages use `EchoIntervalStage` (`echo-interval-stages-1`): 10 questions and 3 hearts shared by the whole stage. The learner moves a given starting note and enters two notes with the same direction and interval; the dragon reacts after the two notes are played back, and listening again clears the input. The ten Echo stages introduce intervals in order: m2/M2, m3/M3, up to M3, P4/A4/P5, up to P5, m6/M6, m7/M7, semitone to octave (twice), and free range up to two octaves (keyboard C3-C6 for the last stage, C4-C6 otherwise). Questions are generated from a fixed seed per stage. The older 72-level map (`EchoDragonModel`) is still in the code but not reachable.
+**Minigames staircase** (`Core/DrillStairs.swift`, `Core/DrillStageSets.swift`, [`docs/DRILL-STAGE-SETS.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/DRILL-STAGE-SETS.md)). 30 stages, C1 to D5, pattern `E M R E R M M E R` (10 stages per game). The fixed course `drill-stage-sets-4` keeps v3 except a gentler start (`beta-musical-first-three-v1`): stage 1 is a guided Echo set, stage 2 four Memory phrases transposed to C major, stage 3 five chosen Rhythm rounds. `DrillStageCourse.validate()` checks version, counts, hashes, tempo and the Memory key cap per stage. The course comes from the installed pack, else the manifest, else the demo pack. Progress is saved atomically per account; an unreadable file is never overwritten.
+
+**Echo Dragon** ([`docs/ECHO-DRAGON.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/ECHO-DRAGON.md)). `echo-interval-stages-2`: 10 questions and 3 shared hearts per stage. The learner moves a given start note and enters two notes with the same direction and interval. Stage 1 is a fixed guided set with a different reply note every turn; the other stages are seeded and introduce intervals from m2/M2 up to two octaves.
 
 **Memory run** ([`docs/MELODY-RUN.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/MELODY-RUN.md)).
-- **Data.** `memory-run-v2.json`: 5,736 excerpts of 2 or 4 bars from 967 sources. Groove uses a pinned policy `memory-groove-v1` that excludes 91 excerpts with ties across barlines (5,645 eligible).
-- **Data (v0.5).** `memory-run-v3.json` keeps the same 40 stair melodies and tempos, rearranged with an absolute note-count burden; the Daily pool excludes the 29 stair sources and keeps 938 sources.
-- **Sets.** A stage uses its fixed 4 two-bar questions; a Daily item builds a 4-question set with `MemoryCatalog.makeSet(excludedSourceIds:)`. Wrong answers are corrected on the same staff and keyboard: the first wrong check only says so, the second shows the position, the third reveals the answer, and a revealed question does not count as cleared.
-- **Selection.** `memory-burden-v1` weights as in v0.3, plus recency: candidates whose source is not among the last 20 heard and whose pattern is not among the last 40 heard are preferred, then source-fresh ones, then the least recently heard source.
-- **Input and grading.** The learner enters the highlighted first note (`guided-first-manual-v3`); it is not graded. Only pitch order is graded. Records add the replay kind (direct or with count-in) and retry links.
+- **Data.** `memory-run-v3.json`: 5,736 excerpts from 967 sources. The Daily pool excludes every stage source.
+- **Sets.** A stage uses its 4 fixed two-bar questions; a Daily item builds 4 with `MemoryCatalog.makeSet(excludedSourceIds:)`, preferring sources not among the last 20 and patterns not among the last 40 heard.
+- **Input.** Keys pressed while the reference melody plays are recorded silently, so they do not mask it. The first wrong check says so, the second shows the position, the third reveals the answer. Only pitch order is graded.
 
 **Rhythm puzzle** ([`docs/RHYTHM-PUZZLE.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/RHYTHM-PUZZLE.md)).
-- **Data.** `rhythm-puzzle-v3.json`: 531 two-measure excerpts from 141 pieces; earlier versions stay readable.
-- **Sets.** A stage uses its fixed 5 rounds (installed catalog `rhythm-puzzle-installed-v1`); a Daily item uses up to 5 rounds from the 89 questions not used by any stage, avoiding sources among the last 20 heard and rhythms among the last 40 heard while enough sources remain. The correct answer is played with the original melody.
-- **Board.** One dashed slot per pulse (half-width slots for half a pulse). 12 pieces per question; positions are exact fractions.
-- **Grading.** Compares sounding onsets, durations and rests; the server regrades every submission of a play. A submission with blanks is not graded and reports the first gap.
-- **Outcomes.** `correct`, `revealed` (third wrong answer), `skipped` ("정답 보고 넘기기", new) and `abandoned`.
+- **Data and sets.** `rhythm-puzzle-v4.json` for Daily rounds (up to 5, from questions no stage uses, with the same recency rules); stages use `rhythm-puzzle-installed-v2`.
+- **Board and grading.** One slot per pulse, 12 pieces, exact fractions; sounding onsets, durations and rests are compared, and the server regrades every submission. Outcomes `correct`, `revealed`, `skipped`, `abandoned`.
 
-**Daily Training** (`Core/DailyTraining.swift`, `Core/DrillStageSets.swift`).
-- **Seed.** FNV-1a 64 of `"<local yyyy-MM-dd>|<user ID>"`, SplitMix64 generator. The same day and user always give the same plan.
-- **Items.** A Memory run set and a Rhythm puzzle set in seeded order, then two Practice questions. Echo Dragon is not part of Daily Training.
-- **Minigame pool.** `DailyMinigamePool` takes the stage course (`drill-stage-sets-v3.json`, hash-checked) and removes every Memory run source and every Rhythm puzzle question used by any stage. If the pool cannot be read the set does not start and offers "다시 시도"; it never falls back to stair questions.
-- **Practice choice.** Target level = the level of the latest non-classical Practice in history, else the selected level, else Level 1. Classical and completed questions are excluded. Levels are taken in order of distance from the target (higher level first on ties), each shuffled with the seed, until two questions are found.
-- **Mini-game difficulty.** Levels 1-3 → 초급, 4-6 → 중급, 7-9 → 고급.
-- **Streak.** `DailyStreak` stores the local days on which all four items were finished (last 400 days) and counts consecutive days back from today, or from yesterday if today is not finished yet; 0 is hidden. It is shown on the home Daily key and in Daily Training (PR #29). Device-local only.
-- **Storage.** `UserDefaults` key `sori.daily.v1.<origin>.<profile>`. The plan is rebuilt on a new day, or when it has fewer than two Practice items and has not been started.
+**Daily Training** (`Core/DailyTraining.swift`).
+- **Seed.** FNV-1a 64 of `"<local yyyy-MM-dd>|<user ID>"`, SplitMix64; the same day and user give the same plan.
+- **Items.** Memory run set, Rhythm puzzle set, two Practice questions. No Echo Dragon.
+- **Practice choice.** Nearest levels to the latest non-classical Practice (else the selected level, else 1); classical and completed questions excluded. Minigame difficulty: Levels 1-3 초급, 4-6 중급, 7-9 고급.
+- **Streak.** Consecutive finished days (last 400 kept), device-local, key `sori.daily.v1.<origin>.<profile>`.
 
-### 3.13 Content delivery
+### 3.13 Content delivery and release packaging
 
-([`docs/CONTENT-DELIVERY.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/CONTENT-DELIVERY.md))
-- **Server.** `client-content-manifest.json` lists 982 files (about 28 MB on `fed02e5c`): the Memory run, Rhythm puzzle and stage-course catalogs (`drill-stage-sets-v1` to `-v3`, `rhythm-puzzle-installed-v1`), rhythm engraving files and the melody XML files. It is built by `scripts/build_content_delivery.py`, which refuses to change a published file. Questions, MXL, templates and reference images keep their existing endpoints.
-- **Client.** The manifest is validated (version 1, at most 5,000 assets, safe names, 64-hex SHA-256, 1 B-8 MiB, JSON or XML, same origin) and reused for 15 minutes, or longer while offline; a 401 is never hidden. Files go into `ImmutableContentCache` (`Caches/SolfegeContent/<scope>/<sha>.blob`, 100 MiB, re-hashed on read, LRU trim). The six catalog files are also pinned in Application Support so an unfinished round survives cache eviction.
-- **Dictation assets.** Checked in this order: the attempt's own copy (SHA-256), the shared cache, then a download. Assets are prepared before audio starts. When an attempt is complete, its reproducible copies (template, MXL, correct-score image) are deleted; handwriting and PNGs are kept.
-- **Installed Minigames course.** Device builds also contain the fixed stage course (`installed-minigames-v1.json` index with `installed-*` files: 40 Memory excerpts from 29 source XMLs, 50 Rhythm rounds and 106 notation tiles, about 1.04 MiB). `InstalledMinigames` checks each file's size and SHA-256. Practice, Exam and Daily Training content stays on the server.
-- **Bundle policy.** The build phase "Select bundled content" runs `scripts/app_content_policy.py` after resources are copied: device builds keep only runtime assets (sound banks, click, licences, glyphs) and the sample pack (`small-demo-index.json`: 6 questions, 15 sample files including the Memory run, Rhythm puzzle and stage-course samples, 63 required files in total; PR #29 added four easy non-stair Memory phrases so the slim build can still make a beginner Daily set); simulator builds keep the full bank unless `SORI_FULL_DEMO=NO`. `bundled-content.json` records the mode, and `package-ipad.py` verifies an online bundle.
+The server publishes every content file once, by hash, and device builds carry only runtime assets, a sample pack and the installed Minigames course. Release scripts check this before an archive is exported. Details: [`docs/CONTENT-DELIVERY.md`](https://github.com/snuhcs-course/swpp-2026-project-team-13/blob/main/docs/CONTENT-DELIVERY.md).
+
+- **Server.** `client-content-manifest.json` lists 1,022 files (about 29.5 MB on `b5fe7ccd`): mini-game catalogs, stage courses `drill-stage-sets-v1` to `-v4`, installed-pack files and melody XML. `scripts/build_content_delivery.py` refuses to change a published file. Questions, MXL, templates and reference images keep their own endpoints.
+- **Client.** The manifest is validated (safe names, SHA-256, size, same origin) and reused for 15 minutes, longer offline. Files go into `ImmutableContentCache` (100 MiB, re-hashed on read, LRU). Catalogs of an unfinished round are pinned outside the cache.
+- **Dictation assets.** Attempt copy, then cache, then download, all before audio starts; handwriting and PNGs are never evicted.
+- **Installed Minigames course.** `installed-minigames-v2.json` and its files (34 entries, about 1.06 MiB) carry the fixed course; the logical name `drill-stage-sets-v3.json` maps to the v4 course file. Earlier course and catalog versions stay published.
+- **Bundle policy.** `scripts/app_content_policy.py` keeps only runtime assets (sound banks, click, licences, glyphs including `notation-meters-v1.json`), the sample pack (`small-demo-index.json`, 6 questions) and the installed pack in device builds. Simulator builds keep the full bank unless `SORI_FULL_DEMO=NO`.
+- **IPA packaging.** `package-ipad.py` makes two unsigned Debug IPAs from one device build: the standard one and a local-server one with Debug development tools enabled (`DevelopmentToolsEnabled`), plus `LOCAL-SERVER.txt`. It never modifies the built app.
+- **TestFlight archive.** `archive_testflight.py` archives and exports with `-allowProvisioningUpdates` (no upload). `check_beta_release.py` fails if the policy copies differ, the privacy manifest is incomplete, the sound banks or `GoogleService-Info.plist` are missing on the Mac or in the app, or any file of the installed pack is missing. Info.plist declares `LSRequiresIPhoneOS`; `service-information.json` names the v2 privacy page on both sides, and the AI consent sheet opens it (bundled v1 is the offline fallback).
+- **CI.** Pinned Swift packages are resolved by `prepare_swift_packages.py` (one retry on an interrupted download) and cached before Xcode builds. The full iPad test job reruns a failed test once (hosted simulators can abort in `AURemoteIO::Initialize`); two failures still fail the job.
 
 ### 3.14 Important implementation decisions
 
+Each row leads with the decision; the reason follows in one line.
+
 | Topic | Decision | Reason |
 | --- | --- | --- |
-| Idempotency | Every create, upload, submit, save and retry carries a client-generated UUID key. The server hashes the body and replays the stored response. A different body with the same key returns 409. The app replays an attempt's `creationKey` after a lost response. | Mobile networks lose responses. A retry must never create a second attempt, answer or paid AI job. |
-| Local persistence | Session JSON, raw `PKDrawing`, frozen `submission.png` and attempt assets live under `Application Support/SORI/<scope>/<attempt>/`, excluded from backup, with atomic writes. The Exam offer (`exam-offer.json`), the Practice resume slot (`practice-resume.json`), the discard queue (`pending-discards.json`, at most 200 IDs) and the minigame outbox (`minigame-outbox-v1.json`) are stored next to them. | Recovery after a crash, separated per server and user. |
-| Asset caching | Per-attempt copies plus a shared, hash-keyed 100 MiB LRU cache; a cache hit is accepted only when the SHA-256 matches. | Stale or tampered files cannot be used, and content can be evicted without losing an active attempt. |
-| Single Practice resume slot, explicit discard | The slot moves to a new question only after the server confirms "청음 시작". The visible "풀던 문제 이어서 하기" entries were removed in PR #32: the slot is used only to reopen a Practice after backgrounding or a crash. An explicit exit discards the Practice locally and on the server. | Avoids a backlog of half-done questions and matches what the beta testers expected from "나가기". |
-| Exam return | Leaving an Exam returns to the same Exam; a graded but unseen result is shown before any new offer. The home screen shows "진행 중" from local state plus `exam/progress/` (covers Exams from another iPad). | An Exam cannot be abandoned to reroll questions, and a result is never silently skipped. |
-| Start-up loading | Response bodies are read off the main actor (31 pages took about 6.7 s on a Mac before, about 35 ms after, as measured in PR #34; not measured on an iPad); the home screen opens before the Practice library. | Sign-in and sign-up spent most of their time on byte-by-byte reads, not on the server. |
-| Backward compatibility | Each newer `ExamAPI` call has a protocol-extension default; a 404 from an older server falls back (no consent API → `age_over_14` only; no level test → `not_applicable`). | App and server are deployed separately; a new app must not lock learners out of an older server. |
-| Exam offer cache | The app shows a cached offer at once and revalidates it in the background; a version or difficulty mismatch clears it with an error. | Fast screen without letting the learner act on a stale offer. |
-| Network client | Redirects refused; tokens sent only to the API origin; 401 stops retries; 5xx, 429 and transient errors retried up to 2 times with backoff, honoring `Retry-After`. | Prevents token leakage and retry storms. |
-| Reachability | `NetworkStatus` (NWPathMonitor) is checked in addition to `connected`. | After login `connected` stays true even when the network drops; Daily Training and the Minigames stairs need the real state. |
-| Concurrency | `@MainActor` for UI-facing state; `AppModel.run` allows one operation at a time; the worker uses row locks and leases. Account deletion, login, submit and the rating update take locks in a fixed order. | No data races in SwiftUI state, no deadlocks, and exactly one rating change per Exam. |
-| Undo/redo state | `DrawingController` observes `NSUndoManager` notifications and publishes `canUndo` and `canRedo`. | PencilKit records strokes in the undo manager without telling SwiftUI. |
-| Result comparison | The correct score and the answer use the same sheet geometry (v5/v6), so barlines line up. In Practice the answer is shown fully; in Exam the original is one tap away. | Easier comparison without altering the submitted evidence. |
-| Self-assessment recovery | The exact request body and key are saved before sending. Local edits and server records are never merged automatically. | A lost response must not overwrite a later edit, and a conflict is the learner's choice. |
-| Demo mode | `DemoExamAPI` implements the same protocol, including pools, rating and the 409 rules, with bundled fixtures. Release builds no longer offer the demo switch in Settings. | The UI runs with no server, without special cases in the views. |
-| Finger writing | Writing is Pencil-only unless "손가락으로 쓰기" is on in the writing tools; the choice is kept per iPad (`sori.fingerDrawing`). Uncommitted in the build. | A resting palm must not leave marks, but learners without an Apple Pencil still need to write. |
+| Idempotency | Every create, upload, submit, save and retry carries a client UUID key; the server replays the stored response and returns 409 for a different body. | A lost response must never create a second attempt, answer or paid job. |
+| Local persistence | Session JSON, `PKDrawing`, frozen `submission.png` and attempt assets live in `Application Support/SORI/<scope>/<attempt>/` with atomic writes, next to the offer, resume slot, discard queue (≤ 200) and minigame outbox. | Crash recovery, separated per server and user. |
+| Asset caching | Per-attempt copies plus a shared 100 MiB LRU cache; a hit counts only if the SHA-256 matches. | No stale or tampered files, and eviction never touches an active attempt. |
+| Exam return | Leaving an Exam returns to it; "진행 중" also reads `exam/progress/` (other iPads). | An Exam cannot be abandoned to reroll questions. |
+| Start-up loading | Bodies are read off the main actor (31 pages: about 6.7 s → 35 ms on a Mac, PR #34); home opens before the library and the consents lookup. | Sign-in was slow on the client, not the server. |
+| Exam offer cache | A cached offer shows at once and is revalidated; a mismatch clears it. | Fast screen without acting on a stale offer. |
+| Network client | Redirects refused; tokens only to the API origin; 401 stops; 5xx, 429 and transient errors retried twice with backoff. A TLS failure without a certificate error is retried once on a fresh session after 0.35 s, only for GET/HEAD or requests with an Idempotency-Key; certificate errors are never retried and show a date/time hint. | No token leaks or retry storms; a dropped TLS handshake no longer looks like a failed submission. |
+| Concurrency | `@MainActor` UI state, one `AppModel` operation at a time, row locks, leases, fixed lock order. | No races or deadlocks. |
+| Undo/redo | `DrawingController` observes `NSUndoManager`. | PencilKit does not tell SwiftUI. |
+| Result review | Same sheet geometry for answer and correct score; one automatic replay of a fresh Exam result; colour marks without popovers; marked bars replay on tap. | Supports the listen-again → compare loop the expert interviews asked for (Testing), without covering the score. |
+| Self-assessment recovery | The exact body and key are saved before sending; local and server marks are never merged. | A lost response cannot overwrite a later edit. |
+| Finger writing | Pencil only unless "손가락으로 쓰기" is on (off by default, stored per iPad); the writing tutorial mentions it. | A resting palm must not draw, but learners without a Pencil must still write. |
+| Reveal confirmation | Stages and Daily items ask once before showing an answer; free play does not. | A tap must not silently forfeit a clear or a Daily item. |
 
-## 4. Design patterns (Iteration 5)
+## 4. Design patterns
 
-The patterns below are the ones the code actually uses, with the classes that implement them and the problem they solve here. Names follow the usual catalogs (GoF, Enterprise Integration Patterns, cloud design patterns); where the code only resembles a pattern, the table says so.
+Patterns the code actually uses, where, and why; partial matches are marked.
 
 | Pattern | Where | Why it is used here |
 | --- | --- | --- |
-| **Strategy** (interchangeable implementations behind a protocol) | `ExamAPI` with `HTTPExamAPI` and `DemoExamAPI` (`Core/ExamAPI.swift`, `Services/DemoExamAPI.swift`); `ScorePlaybackEngine` with `PianoPlayback`; `ScoreRenderer`; `EchoIntervalPlaying` / `EchoDragonPlaying` for game audio | `AppModel` and the views run the same flows against the real server, the offline demo or test doubles. Tests inject fakes without a network or an audio device. |
-| **Default implementation / Null Object** | Protocol extension of `ExamAPI`: newer calls throw a readable `unsupported` error or return a neutral value (`LevelTestState.notApplicable`) | App and server are released separately; the app keeps the older flow on servers without the level test, consents or minigame uploads instead of crashing or blocking. |
-| **Observer** | SwiftUI `ObservableObject` / `@Published` in `AppModel`, game models, `DrillStairsModel`, `NetworkStatus`; Combine subscriptions to `NSUndoManager` notifications in `DrawingController` | Views redraw from state instead of being pushed updates; undo/redo availability follows PencilKit changes that SwiftUI cannot see. |
-| **Model-View-ViewModel** | `AppModel` (+ extensions) and one model per game; views hold no business logic | Keeps network, persistence and recovery out of the views and testable in `IPadAppTests` and `SolfegeCoreTests`. |
-| **Idempotent Receiver** | `run_idempotent` in `backend/solfege/idempotency.py`, client-generated `Idempotency-Key` on every create/save, `client_play_id` for plays, the support message ID | Lost responses on mobile networks are retried safely: the server replays the stored receipt instead of creating a second attempt, answer, play, message or paid AI job. |
-| **Transactional Outbox / store-and-forward** (client side) | `MinigameUploads` (`minigame-outbox-v1.json`), `LocalStore.pendingDiscards()` (`pending-discards.json`), the saved self-assessment body, the frozen submission (`submission.png` + keys) | Work that must reach the server is written to disk first and sent later in order; offline use never loses or duplicates it, and a discarded Practice is never reopened before the server confirms. |
-| **Competing Consumers with leases** | Database job queue: `claim_job` with `SELECT … FOR UPDATE SKIP LOCKED` and `lease_expires_at` (`grading.py`), `run_grading_worker` | Any number of workers can claim jobs safely without another service; a crashed worker's job becomes a retryable failure instead of hanging. |
-| **Snapshot (immutable value)** | `Attempt.question_snapshot`, `playback_plan`, `exam_rating_snapshot`, `GradingJob.prompt_text` and `consent_snapshot`, immutable `QuestionVersion` and content files addressed by SHA-256 | Every attempt is graded and replayed exactly as it was taken, even after content, tempo, prompt, rating or policy versions change. |
-| **Cache-Aside** | `TrainingContentProvider` + `ImmutableContentCache` (100 MiB LRU, re-hashed on read) | Content is fetched on a miss and reused by hash; the cache can be evicted at any time because handwriting and active attempt assets live outside it (`AGENTS.md`). |
-| **Repository** | `LocalStore` (device), `accounts.delete_account` and the Django models behind the views (server) | One place owns file layout, atomic writes and per-account scoping, so views and models do not touch paths or deletion order. |
-| **Singleton** (shared service object) | `MenuKeySound.shared`, `MinigameUploads.shared`, `NetworkStatus.shared`, `HangDetector.shared`; `Telemetry` as a static `@MainActor` enum | One audio engine for menu sounds, one outbox per process, one path monitor and one hang watchdog. Kept to infrastructure; learning state is never global. |
-| **Feature toggle / Kill switch** | `AI_GRADING_ENABLED`, `AI_FEEDBACK_RATINGS_ENABLED`, `SIGNUP_ENABLED`, `AI_ENFORCE_CONSENT`, `ACCOUNT_ENFORCE_SIGNUP_CONSENT`; `Telemetry.allowed` and the menu key sound switch on the client | Operations can stop paid or failing AI calls or close sign-up without a deploy, and the app collects nothing until the account allows it. |
-| **State machine with guarded transitions** | Attempt, grading job, Exam offer and level test (section 3.4); `finish_job` updates a job only while it is `processing` and still `attempt.current_job`; `LevelTestState.phase` derives the screen from server state | Late or repeated results cannot overwrite newer ones, and the rating changes exactly once per Exam. |
-| **Generation token** (guard against stale async results) | `AuthenticationState` tickets; `current()` closures passed to `activateUser` and `loadPracticeLibrary` | A slow login or library response from an earlier account or a cancelled attempt is ignored after an account switch. |
-| **Command-like serialized operations** (resembles a Template Method wrapper) | `AppModel.run(_:operation:)` | Every user action gets the same busy flag, error handling and single-flight rule, so double taps cannot create two attempts. |
+| **Strategy** | `ExamAPI` (`HTTPExamAPI`, `DemoExamAPI`); `ScorePlaybackEngine`; `ScoreRenderer`; `EchoIntervalPlaying` / `EchoDragonPlaying` | Same flows against the server, the demo or test doubles. |
+| **Default implementation / Null Object** | `ExamAPI` protocol extension (`unsupported`, `LevelTestState.notApplicable`) | A new app keeps working with an older server. |
+| **Observer** | `@Published` in `AppModel`, game models, `NetworkStatus`; Combine on `NSUndoManager` in `DrawingController` | Views redraw from state; undo state follows PencilKit. |
+| **MVVM** | `AppModel` and one model per game | Logic stays testable outside views. |
+| **Idempotent Receiver** | `run_idempotent`, `Idempotency-Key`, `client_play_id`, support message ID | Safe retries on lossy networks. |
+| **Transactional Outbox** (client) | `MinigameUploads`, `pending-discards.json`, saved self-assessment body, frozen submission | Written to disk first, sent later in order. |
+| **Competing Consumers with leases** | `claim_job` (`SKIP LOCKED`, `lease_expires_at`), `run_grading_worker` | Many workers, no extra service, crashed jobs become retryable. |
+| **Snapshot (immutable value)** | `question_snapshot`, `playback_plan`, `exam_rating_snapshot`, `prompt_text`, `consent_snapshot`, hash-addressed content | Every attempt is graded and replayed as it was taken. |
+| **Cache-Aside** | `TrainingContentProvider` + `ImmutableContentCache` | Fetch on miss, reuse by hash, evict safely. |
+| **Repository** | `LocalStore`; `accounts.delete_account` and the Django models | One owner for file layout, atomic writes and deletion order. |
+| **Singleton** (infrastructure only) | `MenuKeySound.shared`, `MinigameUploads.shared`, `NetworkStatus.shared`, `HangDetector.shared`, `Telemetry` | One menu engine, outbox, path monitor and watchdog; learning state is never global. |
+| **Feature toggle / Kill switch** | `AI_GRADING_ENABLED`, `AI_FEEDBACK_RATINGS_ENABLED`, `SIGNUP_ENABLED`, `AI_ENFORCE_CONSENT`, `ACCOUNT_ENFORCE_SIGNUP_CONSENT`; `Telemetry.allowed`, menu sound, finger writing | Behaviour changes without a deploy. |
+| **State machine with guarded transitions** | Attempt, job, offer, level test (section 3.4); `finish_job` guard; `LevelTestState.phase` | Late results cannot overwrite newer ones. |
+| **Generation token** | `AuthenticationState` tickets; `current()` closures in `activateUser` | Stale responses after an account switch are ignored. |
+| **Serialized command wrapper** (resembles Template Method) | `AppModel.run(_:operation:)` | Same busy flag, error handling and single-flight rule for every action. |
 
 ## 5. Known limitations and next design work
 
-| Area | Current state (build `fed02e5c`) | Possible next step |
+The final build is complete for the closed beta, but AI quality and difficulty are not validated with learners, the UI is the least-tested layer, and several operational limits remain. Resolved since v0.5: the uncommitted build changes (`38ecdb81`), the unmerged PR #34, and the red `main` CI (`17274016`).
+
+| Area | Current state (`b5fe7ccd`) | Possible next step |
 | --- | --- | --- |
-| Uncommitted build changes | The TestFlight archive includes working-tree changes (finger writing, privacy v2 link, privacy manifest entries, release scripts) that are not in any commit, and PR #34 is not merged into `main`. | Commit them, merge PR #34 and archive the next build from a clean commit so the build can be reproduced. |
-| AI daily limits | The contract defines daily per-user and whole-server limits and `GRADING_QUOTA_EXCEEDED`, and the settings are required when sign-up is on. Neither the server nor the app enforces them; only the per-attempt limit (3 jobs) and the kill switch exist. | Implement the limits before the public beta grows beyond the team's test group. |
-| API contract | v0.17.0 covers the PR #34 changes, but the offer, level test, result acknowledgement, progress, service consents, support and feedback-rating endpoints are documented only in separate notes or not at all (section 3.5). | Fold them into `API-CONTRACT.md` and `openapi.json`. |
-| AI accuracy and coaching quality | Not measured on a fixed evaluation set. The grading pipeline changed again (single call, `ai-melodic-v4`); no paid evaluation run was made for it. `grading_review` exists but no review is recorded. | Run the fixed evaluation and the human review during the beta and report them in the Testing Documentation. |
-| Rating calibration | `exam-rating-1` and the level test thresholds are chosen by design, not fitted to learner data. | Re-fit with beta Exam results. |
-| Advisory label | The Exam result still shows no sentence that labels the AI score as a learning reference (NFR-10). | Restore the label in `ExamResultView`. |
-| Daily Training and streak | Planned and counted on the device; not shared across devices; Echo Dragon not included. | Decide whether server-side statistics are needed (the new `learning_report` covers attempts and plays only). |
-| History | Now served by `me/activity/` for Practice and Exam. Minigame records are on the server only when telemetry is allowed and are not shown in History. | Decide whether minigame progress should appear in History. |
-| Minigames content | The stage course is fixed (`drill-stage-sets-v3`) and installed in the app; changing it needs an app update. Memory run/Rhythm setup screens, Groove mode and the 72-level Echo map remain in code but are unreachable. | Remove the unreachable paths or serve a new course version with a matching app. |
-| Audio | A count-in regression (`first count-in beat must not be lost`, 4/4 segment 11) failed in the CI run of PR #34 (`1949db5`), and `main` CI on `31aa17c` had one failing test in the `ipad-online` job. Physical-iPad listening checks for the 12 ms fade are still open. | Fix or explain both failures before the next build; listen on a device. |
-| Sessions | One token per user; logging out affects all devices; no automatic expiry. | Per-device session model. |
-| Deployment | Single server (team server A) with manual backups (`deploy/backup.sh`) and cron alerts; no staging server. Migrations run on API start. | Keep a rollback commit and backup before each migration; consider a staging stack. |
-| Policies | `service-information.json` exists twice (app and server) and must be kept equal by `check_beta_release.py`; the app still bundles policy v1 as the offline copy while v2 is the current web page. | Bundle v2 once it is final, or fetch the current version with a hash check. |
+| AI accuracy and coaching | The formal evaluation set (Testing 4.1) was never run; only small exploratory runs exist. `grading_review` results are not recorded. Beta star ratings are collected but not aggregated. | Aggregate the beta ratings, run the fixed evaluation and a human review. |
+| Difficulty and rating calibration | Difficulty is fitted to development cohorts and a supplied ranking; `exam-rating-1` and the level test thresholds are chosen by design. No learner calibration. | Re-fit with beta Exam results. |
+| Advisory label | The Exam result shows no sentence labelling the AI score as a learning reference (NFR-10). | Add it to `ExamResultView`. |
+| UI test coverage | iPad app line coverage 59.93 % (Views 49.2 %), 12 screens never rendered in tests, no XCUITest target; coverage is not run in CI. | Add a few XCUITest flows and coverage to CI. |
+| CI stability | Hosted simulator audio aborts are absorbed by one test rerun; the cause is not diagnosed. Branch protection on `main` is not enabled. | Enable protection; investigate the audio-server timeouts. |
+| AI daily limits | Daily per-user/server limits and `GRADING_QUOTA_EXCEEDED` are defined but not enforced; only 3 jobs per attempt and the kill switch exist. | Implement before the user group grows. |
+| API contract | Offer, level test, acknowledgement, progress, consent requirements, support and feedback-rating endpoints are missing from the contract (section 3.5). | Fold them into `API-CONTRACT.md` and `openapi.json`. |
+| Daily Training, History | Plan and streak are device-local; minigame records reach the server only with telemetry and are not in History. | Decide whether server-side statistics are needed. |
+| Minigames content | The fixed course is installed, so changing it needs an app update; Groove mode, setup screens and the 72-level Echo map are unreachable code. | Remove dead paths or serve new course versions with a matching app. |
+| Sessions | One token per user, no expiry. | Per-device sessions. |
+| Deployment | Single server, manual backups, no staging; migrations run on API start. | Backup before each migration; consider staging. |
+| Policies | `service-information.json` exists in app and server (checked equal); the app bundles policy v1 offline while v2 is current. | Bundle v2 or fetch it with a hash check. |
 
 ## 6. References
 
-- API contract v0.17.0 and OpenAPI: `docs/solfege-api/`
-- Authentication implementation notes: `docs/solfege-api/AUTH-IMPLEMENTATION.md`
+- API contract v0.17.0 and OpenAPI: `docs/solfege-api/`; auth notes `docs/solfege-api/AUTH-IMPLEMENTATION.md`
 - Onboarding: `docs/ONBOARDING.md`
 - Practice and Exam: `docs/PRACTICE-EXAM.md`, `docs/PRACTICE-LEVELS.md`, `docs/EXAM-CONTROLS.md`, `docs/EXAM-RATING-V1.txt`, `docs/LEVEL-TEST-V1.txt`
 - Difficulty: `docs/PRACTICE-DIFFICULTY-V1.txt`, `docs/PRACTICE-DIFFICULTY-V2.txt`
 - Mini-games: `docs/MELODY-RUN.md`, `docs/RHYTHM-PUZZLE.md`, `docs/ECHO-DRAGON.md`, `docs/DRILL-STAGE-SETS.md`, `docs/TUTORIAL-OVERLAYS.md`
 - Audio: `docs/AUDIO-LIFECYCLE.md`
 - Content delivery: `docs/CONTENT-DELIVERY.md`
-- Beta: `docs/BETA-READINESS.md`, `docs/BETA-FEEDBACK-2026-12-02.md`, `docs/SERVER-FEEDBACK-2026-12-02.md`, `docs/BETA-POLICY-REVIEW.txt`
+- Beta: `docs/BETA-READINESS.md`, `docs/BETA-FEEDBACK-2026-12-02.md`, `docs/SERVER-FEEDBACK-2026-12-02.md`, `docs/BETA-POLICY-REVIEW.txt`, `docs/BETA-POLISH-LOCAL-SERVER.txt`
 - Telemetry: `docs/TELEMETRY-DESIGN.md`, `docs/TELEMETRY.md`
 - Deployment and operations: `deploy/README.md`
 - Classical library: `docs/CLASSICAL-EXAMS.md`
